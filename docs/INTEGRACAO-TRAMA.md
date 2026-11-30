@@ -10,8 +10,8 @@ compra e acompanha o pedido; o Trama é onde o pedido é produzido, separado e e
 ## Como o pedido anda
 
 ```
-CLIENTE                        LOJA (Cuxões)                                 TRAMA (fábrica e logística)
-───────                        ─────────────                                 ───────────────────────────
+CLIENTE                        LOJA (AzConfort)                              TRAMA (fábrica e logística)
+───────                        ────────────────                              ───────────────────────────
 Compra no site ──────────────▶ Pedido "Recebido"
 (ou pelo WhatsApp)             (fica na loja até a equipe confirmar)
                                Equipe: "Confirmar pagamento"
