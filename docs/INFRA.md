@@ -60,7 +60,7 @@ quando a sessão começa). Regra completa em [`CLAUDE.md`](../CLAUDE.md), item *
 | `NEXT_PUBLIC_SITE_URL`, `CATALOG_SOURCE`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | ✅ | ✅ |
 | `ADMIN_PIN`, `ADMIN_PIN_EMAIL`, `ADMIN_PIN_PASSWORD`, `ANTHROPIC_API_KEY` | ✅ | ✅ |
 | `OPENAI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (estúdio de fotos) | ✅ | — |
-| `PAYMENT_PROVIDER` (`blu`), `BLU_AMBIENTE` (`homologacao`), `BLU_WEBHOOK_SECRET` (criadas em 02/12, com o “ok”) | — | ✅ |
+| `PAYMENT_PROVIDER` (`blu`), `BLU_AMBIENTE` (`homologacao`), `BLU_WEBHOOK_SECRET` (02/12, com o “ok”) | — | só na branch `claude/blissful-allen-n35tv8` |
 
 - **Faltam** (lista completa em [`.env.example`](../.env.example)): e-mail (`RESEND_API_KEY`, `EMAIL_FROM`), 3D
   (`TRIPO_API_KEY`), proteção dos crons (`CRON_SECRET`, issue #5), pagamento online (`BLU_API_TOKEN`, que vem da Blu, e a chave de serviço do Supabase na prévia),
@@ -151,7 +151,7 @@ Tirar cada item daqui quando resolver.
 3. Decidir se o repositório continua público.
 4. Ligar o e-mail (Resend da AzConfort + registros no DNS).
 5. Pagamento Blu: a branch `claude/blissful-allen-n35tv8` foi refeita em 02/12/2026 em cima da base e do PR #40, mas
-   ainda não tem PR. As 3 variáveis da Blu já estão na prévia; até esse código entrar, as prévias seguem no pagamento manual. Pagamento exige o
+   ainda não tem PR. As 3 variáveis da Blu valem só na prévia dessa branch; as outras prévias e a produção seguem no pagamento manual. Pagamento exige o
    “ok” do Cristian.
 6. Acesso do Claude ao `cuxoes`: em 02/12/2026 o `SUPABASE_ACCESS_TOKEN` do ambiente das sessões estava inválido, e o
    token salvo para `api.supabase.com` só abre a organização nova (no `cuxoes` dá 403).
