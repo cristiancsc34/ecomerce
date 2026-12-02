@@ -23,7 +23,8 @@ como **Sensitive**.
 - [ ] Dados da empresa em `config/brand.ts`: razão social, CNPJ, endereço, WhatsApp, e-mail (issues #6 e #13).
   Campo vazio fica escondido na loja.
 - [ ] Revisão jurídica das políticas (entrega, trocas, privacidade, termos).
-- [ ] `TRIPO_API_KEY` na Vercel, se todos os produtos vão ter 3D (issue #30).
+- [ ] `TRIPO_API_KEY` na Vercel, se todos os produtos vão ter 3D (issue #30). **Depende do ok do Cristian para o 3D**
+  (CLAUDE.md: nada de guia visual nem de 3D sem aprovação) e é variável de ambiente, que também precisa do ok dele.
 
 ## 2. Quando cada peça chegar
 
