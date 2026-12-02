@@ -10,7 +10,7 @@
 | Código | GitHub `cristiancsc34/ecomerce`, branch `claude/azconfort-loja-real` | A `main` é legado — não usar |
 | Site no ar | Vercel, conta `cristians-projects-006bedc2`, projeto `azconfort` | No ar, mas **parado em 19/11** (11 PRs atrás da base) |
 | Domínio e DNS | Registro.br | Sem nenhum registro de e-mail |
-| Banco, painel e fotos | Supabase, projeto `cuxoes` (conta do Cristian) | Painel em `/admin` |
+| Banco, painel e fotos | Supabase, projeto `cuxoes` (conta do Cristian) | É o que a loja usa. Há um projeto novo, ainda vazio e sem uso |
 | E-mail para o cliente | Resend (escolhido em [`NOTIFICACOES.md`](NOTIFICACOES.md)) | Domínio ainda não verificado |
 
 ## Conta Atlas: nada vai para lá
@@ -90,6 +90,22 @@ quando a sessão começa). Regra completa em [`CLAUDE.md`](../CLAUDE.md), item *
 - Migrations em [`supabase/migrations`](../supabase/migrations). Aplicar migration exige o “ok” do Cristian.
 - Variáveis: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`.
 
+### Projeto novo (criado em 02/12/2026, ainda não usado pela loja)
+
+- **“azconfort's Project”** (ref `sefoubkgoorqkaexbian`), na organização **“azconfort's Org”**
+  (`uhawvckmhmcoxqpymulv`), criada pelo Cristian. Região `us-east-2` (EUA), perto das funções da Vercel (`iad1`).
+  Plano **free**.
+- Estrutura pronta: 20 migrations aplicadas, sendo as 19 do tronco mais `20261201000100_grants_service_role.sql` (PR #51,
+  dá ao `service_role` acesso às tabelas). O cadastro aberto está desligado e o `site_url` aponta para
+  `www.azconfort.com.br`.
+- **Vazio:** sem produtos, usuários, pedidos nem fotos. O site e a Vercel continuam no `cuxoes`.
+- **Sem backup:** em 02/12/2026 a API mostrava 0 backups e sem restauração por horário (PITR). Backup diário só existe no
+  plano pago.
+- Para virar o banco da loja (decisão do Cristian):
+  - copiar os dados, as fotos do bucket e os usuários do painel com os mesmos IDs (8 chaves estrangeiras apontam para `auth.users`);
+  - os gatilhos de integração de pedido e de auditoria disparam durante a carga;
+  - depois, trocar as 3 variáveis do Supabase na Vercel.
+
 ## E-mail (Resend)
 
 - Provedor recomendado em [`NOTIFICACOES.md`](NOTIFICACOES.md): Resend. Variáveis no `.env.example`: `EMAIL_PROVIDER`,
@@ -131,6 +147,8 @@ Tirar cada item daqui quando resolver.
 4. Ligar o e-mail (Resend da AzConfort + registros no DNS).
 5. Branch `claude/blissful-allen-n35tv8`: backend de pagamento Blu feito em 02/12/2026 em cima da maquete antiga, fora da
    estrutura da loja e sem PR. Pagamento exige o “ok” do Cristian; ver a issue #45 antes de aproveitar algo dela.
-6. Gerar um token novo do Supabase, se for para o Claude conferir o banco: o `SUPABASE_ACCESS_TOKEN` do ambiente
-   das sessões estava inválido em 02/12/2026.
+6. Acesso do Claude ao `cuxoes`: em 02/12/2026 o `SUPABASE_ACCESS_TOKEN` do ambiente das sessões estava inválido, e o
+   token salvo para `api.supabase.com` só abre a organização nova (no `cuxoes` dá 403).
 7. Decidir se as prévias ganham um banco de teste separado (hoje gravam no banco real).
+8. Banco novo (`sefoubkgoorqkaexbian`): decidir se ele vira o banco da loja, como migrar os dados e se o plano sai do
+   free para ter backup.
