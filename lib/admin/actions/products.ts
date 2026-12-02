@@ -102,6 +102,14 @@ export async function changeStatusAction(
 
   const product = await getAdminProduct(productId);
   if (!product) return { ok: false, error: "Produto não encontrado." };
+  if (product.status === "published" || product.status === "archived") {
+    // Tirar da loja ou restaurar um arquivado também é de administrador (issue #16).
+    try {
+      await requireStaffAction("admin", "itens");
+    } catch (e) {
+      return fail(e);
+    }
+  }
   if (!ALLOWED_TRANSITIONS[product.status].includes(to)) {
     return { ok: false, error: "Essa mudança de status não é permitida." };
   }
