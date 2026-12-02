@@ -8,7 +8,7 @@
 | O quê | Onde | Situação em 02/12/2026 |
 | --- | --- | --- |
 | Código | GitHub `cristiancsc34/ecomerce`, branch `claude/azconfort-loja-real` | A `main` é legado — não usar |
-| Site no ar | Vercel, conta `cristians-projects-006bedc2` | [www.azconfort.com.br](https://www.azconfort.com.br) no ar |
+| Site no ar | Vercel, conta `cristians-projects-006bedc2`, projeto `azconfort` | No ar, mas **parado em 19/11** (11 PRs atrás da base) |
 | Domínio e DNS | Registro.br | Sem nenhum registro de e-mail |
 | Banco, painel e fotos | Supabase, projeto `cuxoes` (conta do Cristian) | Painel em `/admin` |
 | E-mail para o cliente | Resend (escolhido em [`NOTIFICACOES.md`](NOTIFICACOES.md)) | Domínio ainda não verificado |
@@ -43,14 +43,29 @@ quando a sessão começa). Regra completa em [`CLAUDE.md`](../CLAUDE.md), item *
 
 - Endereço: [https://www.azconfort.com.br](https://www.azconfort.com.br). O endereço sem `www` redireciona (308) para o
   `www`.
-- Conta: `cristians-projects-006bedc2`.
-- Projeto: `azconfort` — onde ficam os domínios e as prévias dos PRs, segundo a revisão do time AZ no PR #36. O
-  `CLAUDE.md` ainda cita o projeto `cuxoes`: **confirmar no painel da Vercel** e corrigir o nome que estiver errado
-  (aqui e no `CLAUDE.md`).
+- Conta: `cristians-projects-006bedc2`. Projeto: **`azconfort`**, ligado a este repositório (conferido pela API da
+  Vercel em 02/12/2026). O nome `cuxoes` que aparece em docs antigas é do projeto anterior.
+- **Branch de produção: `claude/quirky-maxwell-xkyvq6`**, e não a base. O que está no ar é o deploy de 19/11/2026
+  (commit `7b32b80`). Os 11 PRs mesclados na base de 19 a 21/11 (#14, #15, #18 a #26) **não estão no ar**. Correção,
+  decisão do Cristian: Vercel → `azconfort` → Settings → Git → **Production Branch → `claude/azconfort-loja-real`** e
+  publicar o deploy mais recente da base. A prévia da base está pronta (build ok).
 - Rotas agendadas (cron): em [`vercel.json`](../vercel.json) — `/api/avisos` e `/api/trama/sincronizar`.
-- Variáveis de ambiente: os nomes estão em [`.env.example`](../.env.example); os valores, só no painel da Vercel.
-  Mudar variável exige o “ok” do Cristian.
 - Deploy de produção: nunca feito pelo Claude (regra do `CLAUDE.md`).
+
+### Variáveis cadastradas (02/12/2026, só os nomes)
+
+| Variável | Produção | Prévia |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SITE_URL`, `CATALOG_SOURCE`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | ✅ | ✅ |
+| `ADMIN_PIN`, `ADMIN_PIN_EMAIL`, `ADMIN_PIN_PASSWORD`, `ANTHROPIC_API_KEY` | ✅ | ✅ |
+| `OPENAI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (estúdio de fotos) | ✅ | — |
+
+- **Faltam** (lista completa em [`.env.example`](../.env.example)): e-mail (`RESEND_API_KEY`, `EMAIL_FROM`), 3D
+  (`TRIPO_API_KEY`), proteção dos crons (`CRON_SECRET`, issue #5), pagamento online (`PAYMENT_*`, depois do PR #40),
+  integração Trama (`TRAMA_*`) e WhatsApp (`WHATSAPP_*`). `ALLOW_INDEXING` só no dia do lançamento (PR #37).
+- **Prévia e produção usam o mesmo banco**: a URL e a chave pública do Supabase são uma entrada só para os dois
+  ambientes. Um teste feito numa prévia grava no banco real.
+- Mudar variável exige o “ok” do Cristian. Os valores ficam só no painel da Vercel.
 
 ## Domínio e DNS (Registro.br)
 
@@ -110,8 +125,11 @@ curl -s https://rdap.registro.br/domain/azconfort.com.br
 Tirar cada item daqui quando resolver.
 
 1. Trocar a branch padrão do GitHub para `claude/azconfort-loja-real`.
-2. Confirmar o nome do projeto na Vercel (`azconfort` ou `cuxoes`) e corrigir aqui e no `CLAUDE.md`.
+2. Trocar a branch de produção da Vercel para `claude/azconfort-loja-real` e publicar (produção parada em 19/11).
 3. Decidir se o repositório continua público.
 4. Ligar o e-mail (Resend da AzConfort + registros no DNS).
 5. Branch `claude/blissful-allen-n35tv8`: backend de pagamento Blu feito em 02/12/2026 em cima da maquete antiga, fora da
    estrutura da loja e sem PR. Pagamento exige o “ok” do Cristian; ver a issue #45 antes de aproveitar algo dela.
+6. Gerar um token novo do Supabase, se for para o Claude conferir o banco: o `SUPABASE_ACCESS_TOKEN` do ambiente
+   das sessões estava inválido em 02/12/2026.
+7. Decidir se as prévias ganham um banco de teste separado (hoje gravam no banco real).

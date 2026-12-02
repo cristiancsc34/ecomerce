@@ -6,7 +6,7 @@
   que não existem; nas imagens geradas, o produto não muda e nenhum outro móvel/objeto é acrescentado.
 - **Mudanças de direção** (ex.: estilo das fotos) só depois do “ok” dele; antes, pesquisar referências do mercado e
   trazer opções para comparar.
-- **Contas:** usar só as contas do Cristian (Vercel `cristians-projects-006bedc2`, projeto `cuxoes`). **Nada da AzConfort
+- **Contas:** usar só as contas do Cristian (Vercel `cristians-projects-006bedc2`, projeto `azconfort`). **Nada da AzConfort
   vai para a conta Atlas** (“atlas-solucoes-digitais”) — nem Vercel, nem Supabase, nem Resend, nem qualquer outro
   serviço: não criar, não alterar e não consultar nada lá, mesmo que um conector desta sessão esteja ligado a ela.
   Outros projetos dessa conta não entram neste repositório, nem citados.
