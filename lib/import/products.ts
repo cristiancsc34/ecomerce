@@ -147,6 +147,9 @@ function priceOrError(cell: Cell, column: ImportColumn, label: string, issues: s
   return cents;
 }
 
+/** Linha de exemplo do modelo: nunca é importada. */
+const EXAMPLE_ROW = /^exemplo\b/i;
+
 function findCategory(value: string, categories: ImportCategory[]): ImportCategory | null {
   const key = normalizeKey(value);
   return categories.find((c) => normalizeKey(c.slug) === key || normalizeKey(c.name) === key) ?? null;
@@ -198,6 +201,10 @@ export function buildProductImport(csvText: string, context: ImportContext): Imp
     const name = cell("nome");
     if (!name) {
       errors.push({ line, message: "Linha sem nome do produto." });
+      return;
+    }
+    if (EXAMPLE_ROW.test(name)) {
+      errors.push({ line, message: `"${name}" é uma linha de exemplo do modelo. Apague essa linha antes de importar.` });
       return;
     }
     const slug = cell("slug") ? slugify(cell("slug")) : slugify(name);
@@ -321,11 +328,15 @@ export function buildProductImport(csvText: string, context: ImportContext): Imp
     const photoFiles = list(first("fotos"));
     const photoAlts = list(first("fotos_alt"));
     if (photoFiles.length > MAX_PHOTOS_PER_PRODUCT) issues.push(`São ${photoFiles.length} fotos; o limite é ${MAX_PHOTOS_PER_PRODUCT} por produto.`);
-    const photos = photoFiles.slice(0, MAX_PHOTOS_PER_PRODUCT).map((fileName, n) => ({
-      fileName,
-      // Texto alternativo: o da planilha; sem ele, o nome do produto e a ordem da foto.
-      altText: photoAlts[n] || `${name}, foto ${n + 1}`,
-    }));
+    // Toda foto precisa de texto alternativo descritivo, escrito na planilha (nada é preenchido sozinho).
+    if (photoFiles.length && photoAlts.length < photoFiles.length) {
+      issues.push(
+        photoAlts.length
+          ? `São ${photoFiles.length} fotos e ${photoAlts.length} textos alternativos. Escreva um texto em "fotos_alt" para cada foto, na mesma ordem, separados por |.`
+          : `Fotos sem texto alternativo. Preencha "fotos_alt" descrevendo cada foto, na mesma ordem, separados por | (ex.: "Poltrona azul vista de frente").`,
+      );
+    }
+    const photos = photoFiles.slice(0, MAX_PHOTOS_PER_PRODUCT).map((fileName, n) => ({ fileName, altText: photoAlts[n] ?? "" }));
     photoAlts.forEach((alt, n) => {
       if (alt.length < 5) issues.push(`Texto alternativo da foto ${n + 1} ("${alt}") é curto demais: descreva a foto em pelo menos 5 letras.`);
     });
@@ -347,9 +358,6 @@ export function buildProductImport(csvText: string, context: ImportContext): Imp
     if (!hasVariants && priceCents === null) warnings.push({ line: group.line, message: `${name}: sem preço. Entra como rascunho, mas só pode ser publicado com preço.` });
     if (!payload.description) warnings.push({ line: group.line, message: `${name}: sem descrição. Só pode ser publicado com descrição.` });
     if (!photos.length) warnings.push({ line: group.line, message: `${name}: sem foto. Envie as fotos depois, na página do produto.` });
-    if (photoAlts.length === 0 && photos.length) {
-      warnings.push({ line: group.line, message: `${name}: fotos sem texto alternativo; usei "${name}, foto 1", "foto 2"... Melhore depois no painel.` });
-    }
     if (existing) warnings.push({ line: group.line, message: `${name}: já existe como rascunho e vai ser atualizado.` });
 
     products.push({ line: group.line, payload: parsed.data, categoryName: category?.name ?? null, photos, existingId: existing?.id ?? null });
@@ -364,22 +372,17 @@ export function productImportTemplate(): string {
   const blank = (values: Partial<Record<ImportColumn, string>>) => header.map((c) => values[c] ?? "");
   return toCsv([
     header,
+    // Linhas de exemplo só com o formato: sem preço, estoque, medida ou material (nada inventado).
+    // A conferência recusa qualquer linha cujo nome comece com "EXEMPLO".
     blank({
       nome: "EXEMPLO Poltrona (apague esta linha)",
       categoria: "Cadeiras e poltronas",
       resumo: "Resumo curto que aparece na lista",
       descricao: "Descrição completa, só com dados confirmados pelo fabricante.",
-      preco: "1299,90",
-      estoque: "3",
-      altura_cm: "95",
-      largura_cm: "80",
-      profundidade_cm: "90",
-      materiais: "Madeira maciça|Espuma D33",
-      tecido: "Linho",
       fotos: "poltrona-frente.jpg|poltrona-lado.jpg",
-      fotos_alt: "Poltrona de frente|Poltrona de lado",
+      fotos_alt: "Poltrona vista de frente|Poltrona vista de lado",
     }),
-    blank({ nome: "EXEMPLO Colchão (apague estas linhas)", categoria: "Colchões", variacao: "Casal", variacao_tamanho: "casal", variacao_preco: "1899,00", variacao_estoque: "5", fotos: "colchao.jpg" }),
-    blank({ nome: "EXEMPLO Colchão (apague estas linhas)", categoria: "Colchões", variacao: "Queen", variacao_tamanho: "queen", variacao_preco: "2199,00", variacao_estoque: "2" }),
+    blank({ nome: "EXEMPLO Colchão (apague estas linhas)", categoria: "Colchões", variacao: "Casal", variacao_tamanho: "casal", fotos: "colchao.jpg", fotos_alt: "Colchão visto de cima" }),
+    blank({ nome: "EXEMPLO Colchão (apague estas linhas)", categoria: "Colchões", variacao: "Queen", variacao_tamanho: "queen" }),
   ]);
 }
