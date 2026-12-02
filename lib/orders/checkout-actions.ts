@@ -7,6 +7,8 @@ import type { ActionResult } from "@/lib/admin/types";
 import { rateLimit } from "@/lib/auth/rate-limit";
 import { kickOrderNotifications } from "@/lib/notifications/order-dispatch";
 import { carrierOptionsFor, confirmCarrierQuote } from "@/lib/shipping/carrier";
+import { checkCoverage, COVERAGE_MESSAGES, type Coverage } from "@/lib/shipping/coverage";
+import { lookupCep } from "@/lib/shipping/viacep";
 import { shippingOptionsForCep } from "@/lib/shipping/quote";
 import type { ShippingOption } from "@/lib/shipping/types";
 import { createPublicSupabaseClient } from "@/lib/supabase/public";
@@ -37,6 +39,17 @@ function fieldErrors(issues: { path: PropertyKey[]; message: string }[]): Record
   return out;
 }
 
+/** Mensagem que bloqueia a compra para o CEP, ou null quando a entrega é possível. */
+function coverageError(coverage: Coverage): string | null {
+  if (coverage.status === "fora") return COVERAGE_MESSAGES.fora(coverage);
+  if (coverage.status === "cep_invalido") return COVERAGE_MESSAGES.cep_invalido;
+  if (coverage.status === "erro") return COVERAGE_MESSAGES.erro;
+  return null;
+}
+
+/** O que a tela recebe sobre a área atendida. */
+export type PublicCoverage = { status: "livre" | "atendido" | "fora"; cidade?: string; uf?: string; message?: string };
+
 /** Fecha o pedido feito no site e devolve o número e o link secreto de acompanhamento. */
 export async function placeOrderAction(input: CheckoutInput): Promise<ActionResult<{ code: string; token: string }>> {
   const parsed = checkoutInputSchema.safeParse(input);
@@ -51,9 +64,15 @@ export async function placeOrderAction(input: CheckoutInput): Promise<ActionResu
   if (!limited.allowed) {
     return { ok: false, error: "Muitos pedidos seguidos. Aguarde alguns minutos ou fale com o atendimento." };
   }
+  const order = parsed.data;
+  // Cidades atendidas (issue #28): fora da lista, a entrega não é feita. A cidade vem do CEP, conferida aqui.
+  if (order.deliveryMethod !== "retirada") {
+    const coverage = await checkCoverage(order.address.cep);
+    const blocked = coverageError(coverage);
+    if (blocked) return { ok: false, error: blocked, fieldErrors: { "address.cep": blocked } };
+  }
   // Transportadora (Melhor Envio): cota de novo aqui no servidor e grava a cotação; o banco confere o valor.
   let carrierQuoteId: string | null = null;
-  const order = parsed.data;
   if (order.deliveryMethod === "entrega_propria" && order.carrierServiceId) {
     const confirmed = await confirmCarrierQuote({
       cep: order.address.cep,
@@ -96,10 +115,9 @@ export async function lookupCepPublicAction(
     return { ok: false, error: "Muitas consultas de CEP seguidas. Preencha o endereço à mão." };
   }
   try {
-    const res = await fetch(`https://viacep.com.br/ws/${digits}/json/`, { signal: AbortSignal.timeout(6000), cache: "no-store" });
-    const body = (await res.json().catch(() => null)) as Record<string, string> | null;
-    if (!res.ok || !body || body.erro) return { ok: false, error: "CEP não encontrado. Preencha o endereço à mão." };
-    return { ok: true, data: { rua: body.logradouro ?? "", bairro: body.bairro ?? "", cidade: body.localidade ?? "", uf: body.uf ?? "" } };
+    const address = await lookupCep(digits);
+    if (!address) return { ok: false, error: "CEP não encontrado. Preencha o endereço à mão." };
+    return { ok: true, data: address };
   } catch {
     return { ok: false, error: "Não foi possível consultar o CEP agora. Preencha o endereço à mão." };
   }
@@ -115,7 +133,7 @@ const quoteItemsSchema = z.array(checkoutItemSchema).max(CHECKOUT_MAX_ITEMS);
 export async function shippingOptionsPublicAction(
   cep: string,
   items: CheckoutInput["items"] = [],
-): Promise<ActionResult<{ options: ShippingOption[] }>> {
+): Promise<ActionResult<{ options: ShippingOption[]; coverage: PublicCoverage }>> {
   const digits = String(cep ?? "").replace(/\D/g, "");
   if (digits.length !== 8) return { ok: false, error: "CEP com 8 números." };
   if (!rateLimit(`frete:${await clientIp()}`, { limit: 30, windowMs: TEN_MINUTES }).allowed) {
@@ -123,11 +141,21 @@ export async function shippingOptionsPublicAction(
   }
   const lines = quoteItemsSchema.safeParse(items);
   try {
+    const coverage = await checkCoverage(digits);
+    if (coverage.status === "fora") {
+      // Fora das cidades atendidas: só a retirada (se a loja tiver), nada de entrega.
+      const store = (await shippingOptionsForCep(digits)).filter((o) => o.method === "retirada");
+      return { ok: true, data: { options: store, coverage: { status: "fora", cidade: coverage.cidade, uf: coverage.uf, message: COVERAGE_MESSAGES.fora(coverage) } } };
+    }
+    const blocked = coverageError(coverage);
+    if (blocked) return { ok: false, error: blocked };
     const [store, carriers] = await Promise.all([
       shippingOptionsForCep(digits),
       lines.success && lines.data.length ? carrierOptionsFor(digits, lines.data) : Promise.resolve([]),
     ]);
-    return { ok: true, data: { options: [...store, ...carriers] } };
+    const publicCoverage: PublicCoverage =
+      coverage.status === "atendido" ? { status: "atendido", cidade: coverage.cidade, uf: coverage.uf } : { status: "livre" };
+    return { ok: true, data: { options: [...store, ...carriers], coverage: publicCoverage } };
   } catch {
     return { ok: false, error: "Não foi possível calcular o frete agora. Tente de novo." };
   }

@@ -164,8 +164,8 @@ for (const { width, height, label } of [
       await cep.press("Enter");
       await expect(page.getByLabel("Rua")).toHaveValue("Rua do Teste");
       await expect(page.getByLabel("Bairro")).toHaveValue("Bairro do Teste");
-      await expect(page.getByLabel("Cidade")).toHaveValue("Cidade do Teste");
-      await expect(page.getByLabel("UF")).toHaveValue("SC");
+      await expect(page.getByLabel("Cidade")).toHaveValue("Maringá");
+      await expect(page.getByLabel("UF")).toHaveValue("PR");
       await expect(page.getByLabel("Número")).toBeFocused();
       // Buscar depois da busca automática também não consulta de novo o mesmo CEP.
       await page.getByRole("button", { name: "Buscar endereço pelo CEP" }).click();

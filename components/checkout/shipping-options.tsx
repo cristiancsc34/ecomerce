@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { formatPrice } from "@/lib/catalog/money";
-import { shippingOptionsPublicAction } from "@/lib/orders/checkout-actions";
+import { shippingOptionsPublicAction, type PublicCoverage } from "@/lib/orders/checkout-actions";
 import { shippingEta, shippingPriceLabel, type ShippingOption } from "@/lib/shipping/types";
 import type { CheckoutInput } from "@/lib/validation/checkout";
 
@@ -31,7 +31,7 @@ type State =
   | { status: "idle" }
   | { status: "loading" }
   | { status: "error"; message: string }
-  | { status: "done"; options: ShippingOption[] };
+  | { status: "done"; options: ShippingOption[]; coverage: PublicCoverage };
 
 /**
  * Formas de entrega (sem a retirada) que atendem o CEP, como o dono cadastrou no painel, e, se a integração estiver
@@ -54,7 +54,9 @@ export function useShippingOptions(cep: string, items: QuoteItems = [], version 
         if (!active) return;
         setState({
           key,
-          value: r.ok ? { status: "done", options: r.data.options.filter((o) => o.method !== "retirada") } : { status: "error", message: r.error },
+          value: r.ok
+            ? { status: "done", options: r.data.options.filter((o) => o.method !== "retirada"), coverage: r.data.coverage }
+            : { status: "error", message: r.error },
         });
       } catch {
         if (active) setState({ key, value: { status: "error", message: "Não foi possível calcular o frete agora." } });
@@ -107,6 +109,13 @@ export function ShippingChoice({
       </p>
     );
   }
+  if (state.coverage.status === "fora") {
+    return (
+      <p role="status" className="rounded-xl bg-[#FDECEA] p-3 text-sm font-medium text-ink" data-testid="fora-da-area">
+        {state.coverage.message}
+      </p>
+    );
+  }
   if (!state.options.length) {
     return (
       <p role="status" className="rounded-xl bg-pale-blue p-3 text-sm text-ink">
@@ -151,7 +160,7 @@ export function ShippingChoice({
 }
 
 /** Calculadora de frete da sacola: só informa (a escolha é feita ao finalizar). */
-export function ShippingEstimate({ items = [] }: { items?: QuoteItems }) {
+export function ShippingEstimate({ items = [], inputId = "sacola-cep" }: { items?: QuoteItems; inputId?: string }) {
   // Só aparece depois de a sacola carregar no navegador: dá para ler o CEP guardado já no primeiro render.
   const [cep, setCep] = useState(() => formatCepInput(rememberedCep()));
   const [submitted, setSubmitted] = useState(() => (rememberedCep().length === 8 ? rememberedCep() : ""));
@@ -168,11 +177,11 @@ export function ShippingEstimate({ items = [] }: { items?: QuoteItems }) {
           if (digits.length === 8) rememberCep(digits);
         }}
       >
-        <label htmlFor="sacola-cep" className="sr-only">
+        <label htmlFor={inputId} className="sr-only">
           CEP para calcular o frete
         </label>
         <input
-          id="sacola-cep"
+          id={inputId}
           value={cep}
           onChange={(e) => setCep(formatCepInput(e.target.value))}
           inputMode="numeric"
@@ -191,7 +200,11 @@ export function ShippingEstimate({ items = [] }: { items?: QuoteItems }) {
         {state.status === "loading" ? <p className="text-sm text-muted">Calculando o frete…</p> : null}
         {state.status === "error" ? <p className="text-sm font-medium text-danger">{state.message}</p> : null}
         {state.status === "done" ? (
-          state.options.length ? (
+          state.coverage.status === "fora" ? (
+            <p className="text-sm font-medium text-danger" data-testid="fora-da-area">
+              {state.coverage.message}
+            </p>
+          ) : state.options.length ? (
             <ul className="animate-aparecer space-y-1 text-sm">
               {state.options.map((o) => {
                 const eta = o.carrier ? etaText(o) : shippingEta(o);

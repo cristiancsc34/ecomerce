@@ -10,6 +10,7 @@ import { MAX_QUANTITY_PER_LINE, type CartItem, type CartQuote } from "@/lib/cart
 import { formatPrice } from "@/lib/catalog/money";
 import { useHydrated } from "@/lib/use-hydrated";
 import { ShippingEstimate } from "@/components/checkout/shipping-options";
+import { SERVED_AREAS_BADGE, servedAreasEnabled } from "@/lib/shipping/served-cities";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { BagIcon, MinusIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { Skeleton } from "@/components/ui/misc";
@@ -211,6 +212,7 @@ export function CartView() {
           </dl>
           <div className="space-y-2 border-t border-line pt-3">
             <h3 className="text-[0.9375rem] font-semibold text-ink">Calcular frete</h3>
+            {servedAreasEnabled() ? <p className="text-sm text-muted">{SERVED_AREAS_BADGE}.</p> : null}
             <ShippingEstimate items={quote.normalizedItems} />
           </div>
           <p className="text-xs text-muted">Valores recalculados pela loja agora; o navegador não define preços.</p>

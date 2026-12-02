@@ -33,6 +33,15 @@ vi.mock("@/lib/shipping/carrier", () => ({
     return carrierState.result;
   }),
 }));
+// Cidades atendidas (issue #28): a regra é testada em tests/unit/frete-cidades.test.ts; aqui, só o uso no pedido.
+const coverageState = { result: { status: "livre" } as Record<string, string>, calls: [] as string[] };
+vi.mock("@/lib/shipping/coverage", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/shipping/coverage")>()),
+  checkCoverage: vi.fn(async (cep: string) => {
+    coverageState.calls.push(cep);
+    return coverageState.result;
+  }),
+}));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "x-forwarded-for": `${state.ip}, 10.0.0.1` }),
 }));
@@ -75,6 +84,8 @@ const input = (over: Partial<CheckoutInput> = {}): CheckoutInput => ({
 
 let ipSeq = 0;
 beforeEach(() => {
+  coverageState.result = { status: "livre" };
+  coverageState.calls = [];
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://exemplo.supabase.co");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "chave-publica");
   vi.stubEnv("CATALOG_SOURCE", "");
@@ -232,5 +243,32 @@ describe("lookupCepPublicAction", () => {
     expect(fetchSpy.mock.calls[0][0]).toBe("https://viacep.com.br/ws/01001000/json/");
     expect(r).toEqual({ ok: true, data: { rua: "Praça da Sé", bairro: "Sé", cidade: "São Paulo", uf: "SP" } });
     fetchSpy.mockRestore();
+  });
+});
+
+describe("cidades atendidas no pedido (issue #28)", () => {
+  it("fora da lista: o pedido não chega ao banco e o erro aponta o CEP", async () => {
+    coverageState.result = { status: "fora", cidade: "São Paulo", uf: "SP" };
+    const r = await placeOrderAction(input());
+    expect(r).toMatchObject({ ok: false, fieldErrors: { "address.cep": expect.stringMatching(/Ainda não entregamos em São Paulo\/SP/) } });
+    expect(state.rpcCalls).toEqual([]);
+    expect(coverageState.calls).toEqual(["01310100"]);
+  });
+
+  it("CEP não encontrado ou consulta fora do ar: não libera a compra", async () => {
+    coverageState.result = { status: "cep_invalido" };
+    expect((await placeOrderAction(input())).ok).toBe(false);
+    coverageState.result = { status: "erro" };
+    expect((await placeOrderAction(input())).ok).toBe(false);
+    expect(state.rpcCalls).toEqual([]);
+  });
+
+  it("cidade atendida segue normalmente; retirada na loja não consulta a área", async () => {
+    coverageState.result = { status: "atendido", cidade: "Maringá", uf: "PR" };
+    expect((await placeOrderAction(input())).ok).toBe(true);
+    coverageState.calls = [];
+    coverageState.result = { status: "fora", cidade: "São Paulo", uf: "SP" };
+    expect((await placeOrderAction(input({ deliveryMethod: "retirada" }))).ok).toBe(true);
+    expect(coverageState.calls).toEqual([]);
   });
 });
