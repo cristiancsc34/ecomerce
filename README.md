@@ -195,6 +195,7 @@ docs/                 segurança, decisões, referências de UX, IA e 3D
 
 ## Documentação
 
+- [Subir o catálogo por planilha (importação em massa)](docs/IMPORTAR-PRODUTOS.md)
 - [Fábrica e logística: integração com o Trama](docs/INTEGRACAO-TRAMA.md)
 - [Frete por região e avisos automáticos (WhatsApp e e-mail)](docs/FRETE-E-AVISOS.md)
 - [Painel da loja: acesso por PIN, telas e cadastro](docs/PAINEL.md)
