@@ -24,7 +24,7 @@ create table public.payment_charges (
   provider text not null constraint payment_charges_provider check (provider ~ '^[a-z0-9_]{2,30}$'),
   provider_charge_id text not null constraint payment_charges_provider_charge_id check (char_length(provider_charge_id) between 1 and 120),
   status text not null default 'pendente'
-    constraint payment_charges_status check (status in ('pendente', 'pago', 'falhou', 'estornado', 'expirado')),
+    constraint payment_charges_status check (status in ('pendente', 'pago', 'falhou', 'estornado', 'expirado', 'divergente')),
   amount_cents integer not null constraint payment_charges_amount check (amount_cents > 0),
   checkout_url text constraint payment_charges_checkout_url check (checkout_url ~ '^(https://|/)' and char_length(checkout_url) <= 1000),
   expires_at timestamptz,
@@ -52,7 +52,14 @@ create trigger payment_charges_touch before update on public.payment_charges
 -- -----------------------------------------------------------------------------
 -- Resultado do provedor. p_status: pendente | pago | falhou | estornado | expirado.
 -- Devolve: 'confirmado' (pedido passou a pago), 'ja_pago', 'registrado' (só a
--- cobrança mudou) ou erro (cobrança desconhecida, valor diferente do pedido).
+-- cobrança mudou), 'divergente' (aviso de pago com valor diferente: nada é
+-- confirmado e a equipe é avisada), 'estorno_apos_pago' (o provedor estornou um
+-- pagamento já confirmado: o pedido não muda e a equipe é avisada) ou erro
+-- (cobrança desconhecida, situação inválida).
+--
+-- Divergência e estorno não lançam erro: o aviso responde 200 e o provedor não
+-- fica reenviando. O alerta vai para as observações internas do pedido (o
+-- cliente não vê) e a cobrança fica marcada.
 -- -----------------------------------------------------------------------------
 create or replace function public.confirm_order_payment(
   p_provider text,
@@ -68,6 +75,7 @@ as $$
 declare
   v_charge public.payment_charges%rowtype;
   v_order public.orders%rowtype;
+  v_alert text;
 begin
   if p_status not in ('pendente', 'pago', 'falhou', 'estornado', 'expirado') then
     raise exception 'Situação de pagamento inválida.' using errcode = '22023';
@@ -82,16 +90,32 @@ begin
 
   select * into v_order from public.orders where id = v_charge.order_id for update;
 
-  if p_status = 'pago' then
-    -- O valor pago precisa ser o do pedido (aviso com outro valor não confirma nada).
-    if p_amount_cents is distinct from v_order.total_cents or p_amount_cents is distinct from v_charge.amount_cents then
-      raise exception 'Valor pago diferente do pedido.' using errcode = '22023';
+  if v_charge.status = 'pago' then
+    if p_status = 'estornado' then
+      -- Estorno depois do pagamento: marca a cobrança e avisa a equipe. O pedido fica como está (a equipe decide).
+      update public.payment_charges set status = 'estornado' where id = v_charge.id;
+      v_alert := '[Pagamento ' || to_char(now() at time zone 'America/Sao_Paulo', 'DD/MM/YYYY HH24:MI') || '] '
+        || p_provider || ' avisou ESTORNO da cobrança ' || p_provider_charge_id
+        || ' depois do pagamento confirmado. Confira no provedor e, se for o caso, cancele o pedido.';
+      update public.orders set internal_notes = right(concat_ws(E'\n', internal_notes, v_alert), 2000) where id = v_order.id;
+      return 'estorno_apos_pago';
     end if;
+    -- Aviso atrasado (pendente, falhou, expirado) ou pago repetido não desfaz nem refaz nada.
+    return 'ja_pago';
   end if;
 
-  if v_charge.status = 'pago' and p_status = 'pendente' then
-    -- Aviso atrasado não desfaz pagamento.
-    return 'ja_pago';
+  if p_status = 'pago'
+    and (p_amount_cents is distinct from v_order.total_cents or p_amount_cents is distinct from v_charge.amount_cents) then
+    -- Valor pago diferente do pedido: não confirma nada. Marca a cobrança e avisa a equipe uma vez só.
+    if v_charge.status <> 'divergente' then
+      update public.payment_charges set status = 'divergente' where id = v_charge.id;
+      v_alert := '[Pagamento ' || to_char(now() at time zone 'America/Sao_Paulo', 'DD/MM/YYYY HH24:MI') || '] '
+        || p_provider || ' avisou pagamento da cobrança ' || p_provider_charge_id || ' com valor ('
+        || coalesce(p_amount_cents::text, 'sem valor') || ' centavos) diferente do pedido (' || v_order.total_cents
+        || ' centavos). O pedido não foi marcado como pago: confira no provedor.';
+      update public.orders set internal_notes = right(concat_ws(E'\n', internal_notes, v_alert), 2000) where id = v_order.id;
+    end if;
+    return 'divergente';
   end if;
 
   update public.payment_charges set

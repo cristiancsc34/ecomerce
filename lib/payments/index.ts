@@ -27,6 +27,6 @@ const FACTORIES: Record<Exclude<PaymentProviderId, "manual">, () => PaymentProvi
 /** Provedor ligado agora, ou null (sem cobrança online: a loja confirma pelo painel). */
 export function activePaymentProvider(env: Env = process.env): PaymentProvider | null {
   const config = paymentConfig(env);
-  if (config.provider === "manual" || !config.online) return null;
+  if (config.provider === "manual" || config.provider === "invalido" || !config.online) return null;
   return FACTORIES[config.provider]();
 }

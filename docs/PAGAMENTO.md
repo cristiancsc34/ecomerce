@@ -15,6 +15,17 @@ provedor é trocar variáveis na Vercel, sem mexer no site.
    de **recebido** para **pago** uma vez só (aviso repetido não muda nada). O retorno do navegador nunca confirma.
 4. Pedido pago segue o fluxo normal: avisos ao cliente e envio ao Trama.
 
+**Quando algo não bate**, o aviso é aceito (o provedor não fica reenviando) e o alerta vai para as **observações
+internas do pedido** no painel (o cliente não vê):
+
+- **Valor diferente do pedido:** o pedido **não** vira pago e a cobrança fica como `divergente`. Confira no provedor.
+- **Estorno depois de pago:** o pedido continua como está e a cobrança fica como `estornado`. Confira e, se for o caso,
+  cancele o pedido no painel.
+- Aviso atrasado de pendente, recusado ou expirado não desfaz um pagamento já confirmado.
+
+`PAYMENT_PROVIDER` com um nome que não existe não liga nada: fica como sem cobrança online, com o estado `invalido`
+na configuração (não se confunde com o modo simulado).
+
 ## Provedores
 
 | `PAYMENT_PROVIDER` | Situação | Variáveis (só no servidor, nunca `NEXT_PUBLIC_`) |

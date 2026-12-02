@@ -24,6 +24,8 @@ export const SHARED_REQUIRED_ENV = ["SUPABASE_SERVICE_ROLE_KEY"];
 
 export type PaymentConfig =
   | { provider: "manual"; online: false; missing: [] }
+  /** PAYMENT_PROVIDER com um nome que não existe: nada liga, e o motivo aparece em log e no painel. */
+  | { provider: "invalido"; online: false; missing: []; blockedReason: string }
   | { provider: Exclude<PaymentProviderId, "manual">; online: boolean; missing: string[]; blockedReason?: string };
 
 const KNOWN = ["manual", "simulado", "mercadopago", "blue"] as const;
@@ -32,7 +34,7 @@ export function paymentConfig(env: Env = process.env): PaymentConfig {
   const raw = env.PAYMENT_PROVIDER?.trim().toLowerCase() || "manual";
   const id = (KNOWN as readonly string[]).includes(raw) ? (raw as PaymentProviderId) : null;
   if (id === null) {
-    return { provider: "simulado", online: false, missing: [], blockedReason: `PAYMENT_PROVIDER="${raw}" não existe. Use: ${KNOWN.join(", ")}.` };
+    return { provider: "invalido", online: false, missing: [], blockedReason: `PAYMENT_PROVIDER="${raw}" não existe. Use: ${KNOWN.join(", ")}.` };
   }
   if (id === "manual") return { provider: "manual", online: false, missing: [] };
 

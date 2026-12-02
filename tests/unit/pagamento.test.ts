@@ -32,7 +32,7 @@ describe("escolha do provedor (PAYMENT_PROVIDER)", () => {
 
   it("blue fica bloqueado até a integração existir; nome desconhecido não liga nada", () => {
     expect(paymentConfig({ ...SERVICE, PAYMENT_PROVIDER: "blue", PAYMENT_BLUE_API_KEY: "x", PAYMENT_WEBHOOK_SECRET: "y" }).online).toBe(false);
-    expect(paymentConfig({ PAYMENT_PROVIDER: "pagseguro" })).toMatchObject({ online: false, blockedReason: expect.stringMatching(/não existe/) });
+    expect(paymentConfig({ PAYMENT_PROVIDER: "pagseguro" })).toEqual({ provider: "invalido", online: false, missing: [], blockedReason: expect.stringMatching(/não existe/) });
   });
 });
 

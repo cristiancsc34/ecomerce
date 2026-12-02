@@ -22,6 +22,11 @@ export async function POST(request: Request) {
     const update = await provider.parseWebhook({ rawBody, headers: request.headers, url });
     if (!update) return Response.json({ ok: true, ignorado: true });
     const result = await applyChargeUpdate(provider.id, update);
+    // Divergência de valor e estorno depois de pago: o aviso foi recebido (200, o provedor não reenvia) e a equipe
+    // vê o alerta nas observações internas do pedido.
+    if (result === "divergente" || result === "estorno_apos_pago") {
+      console.warn(`[pagamento] aviso do ${provider.id} (${update.providerChargeId}): ${result}. Alerta gravado no pedido.`);
+    }
     return Response.json({ ok: true, resultado: result });
   } catch (e) {
     if (e instanceof WebhookAuthError) return Response.json({ ok: false }, { status: 401 });

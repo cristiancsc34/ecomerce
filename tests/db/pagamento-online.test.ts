@@ -43,8 +43,15 @@ async function confirm(chargeId: string, status: string, amount: number | null) 
   });
 }
 
+async function chargeStatus(chargeId: string) {
+  return (await db.query<{ status: string }>("select status from public.payment_charges where provider_charge_id = $1", [chargeId])).rows[0].status;
+}
+
 async function orderState(id: string) {
-  const r = await db.query<{ status: string; paid_at: string | null }>("select status, paid_at from public.orders where id = $1", [id]);
+  const r = await db.query<{ status: string; paid_at: string | null; internal_notes: string | null }>(
+    "select status, paid_at, internal_notes from public.orders where id = $1",
+    [id],
+  );
   const events = await db.query<{ status: string }>("select status from public.order_events where order_id = $1", [id]);
   return { ...r.rows[0], events: events.rows.map((e) => e.status) };
 }
@@ -64,10 +71,45 @@ describe("confirmação de pagamento pelo provedor", () => {
     expect(await confirm("PED-1-aaaa0001", "pendente", null)).toBe("ja_pago");
   });
 
-  it("valor diferente do pedido não confirma", async () => {
+  it("valor diferente do pedido não confirma, não dá erro (sem reenvio do provedor) e avisa a equipe uma vez", async () => {
     const id = await orderWithCharge(50000, "PED-2-aaaa0002");
-    await expect(confirm("PED-2-aaaa0002", "pago", 100)).rejects.toThrow(/Valor pago diferente/);
-    expect((await orderState(id)).status).toBe("recebido");
+    expect(await confirm("PED-2-aaaa0002", "pago", 100)).toBe("divergente");
+    let state = await orderState(id);
+    expect(state.status).toBe("recebido");
+    expect(state.events).toEqual([]);
+    expect(state.internal_notes).toMatch(/valor \(100 centavos\) diferente do pedido \(50000 centavos\)/);
+    expect(await chargeStatus("PED-2-aaaa0002")).toBe("divergente");
+    // Repetido: não duplica o alerta.
+    expect(await confirm("PED-2-aaaa0002", "pago", 100)).toBe("divergente");
+    state = await orderState(id);
+    expect(state.internal_notes!.match(/diferente do pedido/g)).toHaveLength(1);
+    // Aviso certo depois confirma normalmente.
+    expect(await confirm("PED-2-aaaa0002", "pago", 50000)).toBe("confirmado");
+    expect((await orderState(id)).status).toBe("pago");
+  });
+
+  it("estorno depois de pago: marca a cobrança e avisa a equipe, sem mexer no pedido", async () => {
+    const id = await orderWithCharge(70000, "PED-4-aaaa0004");
+    await db.query("update public.orders set internal_notes = 'Cliente pediu entrega à tarde.' where id = $1", [id]);
+    expect(await confirm("PED-4-aaaa0004", "pago", 70000)).toBe("confirmado");
+    expect(await confirm("PED-4-aaaa0004", "estornado", null)).toBe("estorno_apos_pago");
+    const state = await orderState(id);
+    expect(state.status).toBe("pago");
+    expect(state.internal_notes).toMatch(/^Cliente pediu entrega à tarde\.\n\[Pagamento .*ESTORNO da cobrança PED-4-aaaa0004/);
+    expect(await chargeStatus("PED-4-aaaa0004")).toBe("estornado");
+    // Repetido: só registra, sem novo alerta.
+    expect(await confirm("PED-4-aaaa0004", "estornado", null)).toBe("registrado");
+    expect((await orderState(id)).internal_notes!.match(/ESTORNO/g)).toHaveLength(1);
+  });
+
+  it("falhou ou expirado depois de pago não desfaz", async () => {
+    const id = await orderWithCharge(30000, "PED-5-aaaa0005");
+    expect(await confirm("PED-5-aaaa0005", "pago", 30000)).toBe("confirmado");
+    expect(await confirm("PED-5-aaaa0005", "falhou", null)).toBe("ja_pago");
+    expect(await confirm("PED-5-aaaa0005", "expirado", null)).toBe("ja_pago");
+    expect(await confirm("PED-5-aaaa0005", "pago", 1)).toBe("ja_pago");
+    expect(await chargeStatus("PED-5-aaaa0005")).toBe("pago");
+    expect((await orderState(id)).internal_notes).toBeNull();
   });
 
   it("recusado só registra na cobrança", async () => {
