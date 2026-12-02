@@ -60,9 +60,10 @@ quando a sessão começa). Regra completa em [`CLAUDE.md`](../CLAUDE.md), item *
 | `NEXT_PUBLIC_SITE_URL`, `CATALOG_SOURCE`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | ✅ | ✅ |
 | `ADMIN_PIN`, `ADMIN_PIN_EMAIL`, `ADMIN_PIN_PASSWORD`, `ANTHROPIC_API_KEY` | ✅ | ✅ |
 | `OPENAI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (estúdio de fotos) | ✅ | — |
+| `PAYMENT_PROVIDER` (`blu`), `BLU_AMBIENTE` (`homologacao`), `BLU_WEBHOOK_SECRET` (criadas em 02/12, com o “ok”) | — | ✅ |
 
 - **Faltam** (lista completa em [`.env.example`](../.env.example)): e-mail (`RESEND_API_KEY`, `EMAIL_FROM`), 3D
-  (`TRIPO_API_KEY`), proteção dos crons (`CRON_SECRET`, issue #5), pagamento online (`PAYMENT_*`, depois do PR #40),
+  (`TRIPO_API_KEY`), proteção dos crons (`CRON_SECRET`, issue #5), pagamento online (`BLU_API_TOKEN`, que vem da Blu, e a chave de serviço do Supabase na prévia),
   integração Trama (`TRAMA_*`) e WhatsApp (`WHATSAPP_*`). `ALLOW_INDEXING` só no dia do lançamento (PR #37).
 - **Prévia e produção usam o mesmo banco**: a URL e a chave pública do Supabase são uma entrada só para os dois
   ambientes. Um teste feito numa prévia grava no banco real.
@@ -149,8 +150,9 @@ Tirar cada item daqui quando resolver.
 2. Trocar a branch de produção da Vercel para `claude/azconfort-loja-real` e publicar (produção parada em 19/11).
 3. Decidir se o repositório continua público.
 4. Ligar o e-mail (Resend da AzConfort + registros no DNS).
-5. Branch `claude/blissful-allen-n35tv8`: backend de pagamento Blu feito em 02/12/2026 em cima da maquete antiga, fora da
-   estrutura da loja e sem PR. Pagamento exige o “ok” do Cristian; ver a issue #45 antes de aproveitar algo dela.
+5. Pagamento Blu: a branch `claude/blissful-allen-n35tv8` foi refeita em 02/12/2026 em cima da base e do PR #40, mas
+   ainda não tem PR. As 3 variáveis da Blu já estão na prévia; até esse código entrar, as prévias seguem no pagamento manual. Pagamento exige o
+   “ok” do Cristian.
 6. Acesso do Claude ao `cuxoes`: em 02/12/2026 o `SUPABASE_ACCESS_TOKEN` do ambiente das sessões estava inválido, e o
    token salvo para `api.supabase.com` só abre a organização nova (no `cuxoes` dá 403).
 7. Decidir se as prévias ganham um banco de teste separado (hoje gravam no banco real).
