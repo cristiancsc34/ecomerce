@@ -10,7 +10,7 @@
 | Código | GitHub `cristiancsc34/ecomerce`, branch `claude/azconfort-loja-real` | A `main` é legado — não usar |
 | Site no ar | Vercel, conta `cristians-projects-006bedc2`, projeto `azconfort` | No ar, mas **parado em 19/11** (11 PRs atrás da base) |
 | Domínio e DNS | Registro.br | Sem nenhum registro de e-mail |
-| Banco, painel e fotos | Supabase, projeto `cuxoes` (conta do Cristian) | É o que a loja usa. Há um projeto novo, ainda vazio e sem uso |
+| Banco, painel e fotos | Supabase, projeto `cuxoes` (conta do Cristian) | É o que a loja usa. Vai ser trocado pelo projeto novo |
 | E-mail para o cliente | Resend (escolhido em [`NOTIFICACOES.md`](NOTIFICACOES.md)) | Domínio ainda não verificado |
 
 ## Conta Atlas: nada vai para lá
@@ -101,10 +101,14 @@ quando a sessão começa). Regra completa em [`CLAUDE.md`](../CLAUDE.md), item *
 - **Vazio:** sem produtos, usuários, pedidos nem fotos. O site e a Vercel continuam no `cuxoes`.
 - **Sem backup:** em 02/12/2026 a API mostrava 0 backups e sem restauração por horário (PITR). Backup diário só existe no
   plano pago.
-- Para virar o banco da loja (decisão do Cristian):
-  - copiar os dados, as fotos do bucket e os usuários do painel com os mesmos IDs (8 chaves estrangeiras apontam para `auth.users`);
-  - os gatilhos de integração de pedido e de auditoria disparam durante a carga;
-  - depois, trocar as 3 variáveis do Supabase na Vercel.
+- **Decisão do Cristian (02/12/2026): ele vira o banco da loja, começando do zero.** Nada é copiado do `cuxoes`:
+  pela chave pública, o `cuxoes` tinha 0 produtos publicados e só as 2 categorias que a migration já cria.
+- O que falta para a troca:
+  1. criar no banco novo o usuário admin e a conta usada pelo PIN do painel;
+  2. a produção da Vercel passar a sair da base (clique do Cristian);
+  3. trocar as 3 variáveis do Supabase **de produção** para o banco novo. A sugestão é deixar as prévias no `cuxoes`,
+     como banco de teste;
+  4. conferir site, painel e checkout.
 
 ## E-mail (Resend)
 
@@ -150,5 +154,5 @@ Tirar cada item daqui quando resolver.
 6. Acesso do Claude ao `cuxoes`: em 02/12/2026 o `SUPABASE_ACCESS_TOKEN` do ambiente das sessões estava inválido, e o
    token salvo para `api.supabase.com` só abre a organização nova (no `cuxoes` dá 403).
 7. Decidir se as prévias ganham um banco de teste separado (hoje gravam no banco real).
-8. Banco novo (`sefoubkgoorqkaexbian`): decidir se ele vira o banco da loja, como migrar os dados e se o plano sai do
-   free para ter backup.
+8. Banco novo (`sefoubkgoorqkaexbian`): decidir se o plano sai do free (sem backup e pausado após 1 semana sem uso)
+   para o Pro antes de receber pedidos.
