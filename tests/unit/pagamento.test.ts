@@ -30,8 +30,12 @@ describe("escolha do provedor (PAYMENT_PROVIDER)", () => {
     expect(prod).toMatchObject({ blockedReason: expect.stringMatching(/produção/) });
   });
 
-  it("blue fica bloqueado até a integração existir; nome desconhecido não liga nada", () => {
-    expect(paymentConfig({ ...SERVICE, PAYMENT_PROVIDER: "blue", PAYMENT_BLUE_API_KEY: "x", PAYMENT_WEBHOOK_SECRET: "y" }).online).toBe(false);
+  it("blue (grafia antiga) leva à Blu, que só liga com as variáveis BLU_*; nome desconhecido não liga nada", () => {
+    expect(paymentConfig({ ...SERVICE, PAYMENT_PROVIDER: "blue", PAYMENT_BLUE_API_KEY: "x", PAYMENT_WEBHOOK_SECRET: "y" })).toMatchObject({
+      provider: "blu",
+      online: false,
+      missing: ["BLU_API_TOKEN", "BLU_WEBHOOK_SECRET", "BLU_AMBIENTE"],
+    });
     expect(paymentConfig({ PAYMENT_PROVIDER: "pagseguro" })).toEqual({ provider: "invalido", online: false, missing: [], blockedReason: expect.stringMatching(/não existe/) });
   });
 });

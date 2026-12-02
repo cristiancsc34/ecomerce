@@ -1,18 +1,21 @@
 # Pagamento online (plugável)
 
 **Hoje:** o cliente escolhe Pix, cartão ou boleto no `/finalizar` e a loja envia a cobrança e confirma o pagamento pelo
-painel (modo **manual**). O código já está pronto para cobrar online assim que o provedor for escolhido: trocar de
+painel (modo **manual**). A Blu está integrada e espera as credenciais (passo a passo abaixo). O código já está pronto para cobrar online assim que o provedor for escolhido: trocar de
 provedor é trocar variáveis na Vercel, sem mexer no site.
 
 ## Como funciona
 
 1. O cliente fecha o pedido no site (o valor é calculado no banco).
-2. Na página do pedido aparece **Pagar agora**: o servidor cria a cobrança no provedor com o valor do banco (nunca o do
-   navegador) e manda o cliente para a página segura do provedor (Pix, cartão ou boleto). Dados do cartão nunca passam
-   pelo nosso servidor.
-3. O provedor avisa o resultado em `/api/pagamentos/aviso?provedor=...`. O servidor confere a assinatura, consulta a
-   situação na API do provedor e grava pela função `public.confirm_order_payment`, que confere o valor e passa o pedido
-   de **recebido** para **pago** uma vez só (aviso repetido não muda nada). O retorno do navegador nunca confirma.
+2. Na página do pedido aparece o pagamento: o servidor cria a cobrança no provedor com o valor do banco (nunca o do
+   navegador). Com a **Blu**, o cliente escolhe **Pix** (QR Code e copia e cola ali mesmo, na página do pedido) ou
+   **cartão** (página segura da Blu em outra aba). Nos outros provedores, **Pagar agora** leva à página do provedor.
+   Dados do cartão nunca passam pelo nosso servidor.
+3. O provedor avisa o resultado em `/api/pagamentos/aviso?provedor=...`. O servidor confere a assinatura (ou o segredo
+   da URL), consulta a situação na API do provedor e grava pela função `public.confirm_order_payment`, que confere o
+   valor e passa o pedido de **recebido** para **pago** uma vez só (aviso repetido não muda nada). Enquanto o cliente
+   está na página do pedido, ela pergunta ao servidor de tempos em tempos, e o servidor consulta a Blu: o pedido vira
+   pago mesmo se o aviso atrasar. O navegador nunca confirma pagamento.
 4. Pedido pago segue o fluxo normal: avisos ao cliente e envio ao Trama.
 
 **Quando algo não bate**, o aviso é aceito (o provedor não fica reenviando) e o alerta vai para as **observações
@@ -33,7 +36,7 @@ na configuração (não se confunde com o modo simulado).
 | vazio ou `manual` | Padrão. Sem cobrança online | nenhuma |
 | `simulado` | Pronto. Página de teste com Aprovar/Recusar. **Nunca liga na produção** | `SUPABASE_SERVICE_ROLE_KEY` |
 | `mercadopago` | Pronto (Checkout Pro). Conferir com credenciais de teste antes de ligar | `SUPABASE_SERVICE_ROLE_KEY`, `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET` |
-| `blue` | Falta a documentação da API do banco | `PAYMENT_BLUE_API_KEY`, `PAYMENT_WEBHOOK_SECRET` (e `PAYMENT_BLUE_API_URL`, se o banco pedir) |
+| `blu` (ou `blue`) | Pronto (Pix na página do pedido e cartão por link de pagamento). Testar em homologação antes de ligar | `SUPABASE_SERVICE_ROLE_KEY`, `BLU_API_TOKEN`, `BLU_WEBHOOK_SECRET`, `BLU_AMBIENTE` (opcionais: `BLU_MAX_PARCELAS`, `BLU_PIX_VALIDADE_DIAS`, `BLU_API_URL`) |
 
 Tudo depende da migração `supabase/migrations/20261202000200_pagamento_online.sql` aplicada no Supabase (tabela de
 cobranças e a função de confirmação). Sem ela, deixe `PAYMENT_PROVIDER` vazio.
@@ -49,15 +52,78 @@ cobranças e a função de confirmação). Sem ela, deixe `PAYMENT_PROVIDER` vaz
    `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET` e `SUPABASE_SERVICE_ROLE_KEY` (já existe em produção).
 5. Novo deploy. Faça um pedido de valor baixo, pague e confira no painel que ele passou para **Pagamento confirmado**.
 
-### Outro provedor (Blue, Asaas, Pagar.me...)
+### Blu (passo a passo)
 
-Um arquivo em `lib/payments/` com duas funções, como `lib/payments/mercadopago.ts`:
+Documentação da API: https://integracao.useblu.com.br (API Pix Blu e API Link de Pagamento). Código em
+`lib/payments/blu.ts` e `lib/payments/blu-config.ts`.
 
-- `createCharge`: cria a cobrança no provedor com o valor e a nossa referência e devolve o link da página de pagamento;
+**O que o cliente vê**, na página do pedido:
+
+- **Pix:** valor, botão **Copiar código Pix** em destaque (no celular não dá para ler o QR Code da própria tela),
+  passo a passo e QR Code para quem paga de outro aparelho. A página avisa sozinha quando o pagamento cai.
+- **Cartão de crédito:** botão **Abrir página de pagamento** (página segura da Blu, em outra aba, em até
+  `BLU_MAX_PARCELAS` vezes). Quando o cliente volta para a aba do pedido, ela confere e mostra **Pagamento confirmado**.
+- Quem volta depois encontra o mesmo Pix (não gera outro). Pix vencido: a página pede para gerar um novo.
+- A Blu não tem boleto nessas APIs: a página indica o WhatsApp da loja para outras formas.
+
+**Como o servidor confere:**
+
+- Pix: `POST /b2b/pix/` cria a cobrança (valor do banco, validade em dias no fuso de Brasília, nossa referência em
+  `description_internal`) e `GET /b2b/pix/{transaction_token}` traz o copia e cola e diz se foi pago. O valor pago é o
+  que entrou de verdade (`payment_inbounds`). Devolução confirmada do valor inteiro vira **estorno**.
+- Cartão: `POST /b2b/payment_links` cria o link (documento CPF, sem e-mail e telefone do cliente) e
+  `GET /b2b/payment_links/{id}` diz se foi pago (`paid`) ou venceu (`expired`).
+- Aviso de link: a URL tem um segredo (a Blu não assina os avisos); o servidor consulta o link na API antes de gravar.
+- Aviso de Pix pago: não traz o identificador da cobrança, então o servidor consulta na Blu as cobranças Pix pendentes
+  (primeiro as do mesmo valor) e grava a que estiver paga.
+- Uma vez por dia, junto com `/api/avisos`, o servidor confere as cobranças pendentes (aviso perdido, Pix vencido).
+  Também dá para chamar `/api/pagamentos/conferir` com `Authorization: Bearer <CRON_SECRET>`.
+
+**Para ligar:**
+
+1. Pedir à Blu (executivo de contas ou time de integração): token de integração de **homologação** e de
+   **produção**, liberação da API Pix (precisa de chave Pix na conta Blu) e da API de Link de Pagamento.
+2. Gerar o segredo do aviso (pelo menos 24 letras e números), por exemplo com `openssl rand -hex 24`.
+3. Pedir à Blu para cadastrar a URL de aviso (Pix e Link de Pagamento):
+   `https://www.azconfort.com.br/api/pagamentos/aviso?provedor=blu&segredo=SEU_SEGREDO`
+4. Na Vercel, ambiente **Preview** (variáveis marcadas como **Sensitive**): `PAYMENT_PROVIDER=blu`,
+   `BLU_AMBIENTE=homologacao`, `BLU_API_TOKEN` (de homologação), `BLU_WEBHOOK_SECRET` e `SUPABASE_SERVICE_ROLE_KEY`.
+   Homologação **nunca** liga na produção (o cliente acharia que pagou).
+5. Na prévia: pedido de valor baixo → Pix → pagar pelo ambiente de homologação da Blu → conferir que a página do pedido
+   mostra **Pagamento confirmado** e que o painel mostra o pedido pago. Repetir com cartão (aprovado e vencido).
+6. Disparar o aviso de teste da Blu (`PUT /b2b/webhook/pix` e `PUT /b2b/webhook`, na documentação) e conferir nos logs
+   da Vercel a resposta 200. Prévias com Deployment Protection barram o aviso: usar a liberação para automação.
+7. Produção: as mesmas variáveis no ambiente **Production**, com `BLU_AMBIENTE=producao` e o token de produção.
+
+**Perguntas em aberto para a Blu** (o código já trata cada uma de forma segura, mas convém confirmar):
+
+- O link de pagamento usa o token **sem** `Bearer` (como na documentação) e o Pix **com** `Bearer`? Se o link responder
+  401, é isso.
+- O `amount` do link de pagamento vem em reais (`"4500.0"`) e é o valor pago? A documentação não mostra o valor pago do
+  link. Se vier em outra unidade, o pedido **não** vira pago (fica `divergente` com alerta no painel).
+- Qual campo do aviso de Pix pago liga ao `transaction_token` da cobrança (`debt_id`?). Hoje o servidor consulta as
+  pendentes.
+- Quais são todas as situações do Pix e do link (a documentação só cita `active`, `paid` e `expired`)?
+- O aviso chega por `POST` ou `PUT`? (O servidor aceita os dois.) Tem reenvio se a loja responder erro?
+- `document_type` aceita `CPF` em maiúsculas? Existe limite de tamanho para `description`? Limite de requisições?
+- É preciso IP fixo para chamar a API?
+
+**Decisões da loja antes de ligar:** quantas parcelas no cartão (`BLU_MAX_PARCELAS`, padrão 12) e se o juro do
+parcelamento fica com o cliente (`issuer_rate_forwarding`, hoje desligado: confirmar com a Blu o que isso muda na
+tarifa); validade do Pix (`BLU_PIX_VALIDADE_DIAS`, padrão 1 dia).
+
+### Outro provedor (Asaas, Pagar.me...)
+
+Um arquivo em `lib/payments/` com as funções do contrato (`lib/payments/types.ts`), como `lib/payments/mercadopago.ts`
+ou `lib/payments/blu.ts`:
+
+- `createCharge`: cria a cobrança no provedor com o valor e a nossa referência e devolve o link da página de pagamento
+  (ou, como o Pix da Blu, o copia e cola);
 - `parseWebhook`: confere a assinatura do aviso, consulta a situação na API e devolve `pago`, `falhou`, `estornado`...
+- opcional `checkStatus`: consulta uma cobrança (a página do pedido acompanha o pagamento e a conferência diária usa).
 
 Depois, registrar o nome em `lib/payments/config.ts` (variáveis obrigatórias) e em `lib/payments/index.ts`. Nada mais
-no site muda. Testes com o provedor simulado por `fetch` falso, como em `tests/unit/pagamento.test.ts`.
+no site muda. Testes com o provedor simulado por `fetch` falso, como em `tests/unit/pagamento-blu.test.ts`.
 
 ## Testar na prévia, sem dinheiro
 
@@ -65,7 +131,7 @@ no site muda. Testes com o provedor simulado por `fetch` falso, como em `tests/u
 2. Na Vercel, ambiente **Preview**: `PAYMENT_PROVIDER=simulado` e `SUPABASE_SERVICE_ROLE_KEY`.
 3. Faça um pedido → **Pagar agora** → página "Pagamento de TESTE" → **Aprovar** → o pedido vira pago.
 
-## Perguntas para o banco (Blue ou outro)
+## Perguntas para outro banco
 
 - Tem página de pagamento hospedada (link) com Pix, boleto e cartão parcelado?
 - Envia aviso de pagamento (webhook)? Como é a assinatura?

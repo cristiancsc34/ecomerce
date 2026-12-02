@@ -22,7 +22,7 @@ A especificação original está em [`SPEC-MVP-CUXOES.md`](SPEC-MVP-CUXOES.md) (
 | Pedidos e entregas (pós-compra) | ✅ Painel **Pedidos**: venda fechada no atendimento vira pedido, com etapas (pago, preparação, enviado/agendado, saiu para entrega, entregue, troca), aviso ao cliente no WhatsApp com um toque e página **Acompanhar pedido** para o cliente — [`docs/LOGISTICA.md`](docs/LOGISTICA.md) |
 | Fábrica e logística (Trama) | ✅ Pedido confirmado vai sozinho para o Trama, que reserva do estoque (expedição) ou abre a ordem de produção (fábrica); cada etapa (produção, entrega agendada, saiu, entregue, cancelado) volta por webhook para a página do cliente. Liga com `TRAMA_API_URL` e `TRAMA_API_KEY` — [`docs/INTEGRACAO-TRAMA.md`](docs/INTEGRACAO-TRAMA.md) |
 | Frete por CEP na sacola e no checkout | ✅ Formas de entrega cadastradas no painel (Entrega e avisos); o valor entra no pedido, conferido no banco. CEP sem forma cadastrada = “a combinar” |
-| Pagamento (Pix, cartão, boleto) | 🧱 Plugável por variável: manual (padrão), simulado (testes) ou Mercado Pago; Blue espera a API do banco ([`docs/PAGAMENTO.md`](docs/PAGAMENTO.md)) |
+| Pagamento (Pix, cartão, boleto) | 🧱 Plugável por variável: manual (padrão), simulado (testes), Mercado Pago ou Blu (Pix na página do pedido e cartão); Blu espera as credenciais ([`docs/PAGAMENTO.md`](docs/PAGAMENTO.md)) |
 | Estúdio de fotos e 3D no painel | ✅ Tudo na nuvem (Vercel), sem computador ligado — [`docs/ESTUDIO-IA.md`](docs/ESTUDIO-IA.md). Fotos do celular com limpeza de fundo pelo ChatGPT (~20 s), 4 fotos de catálogo recriadas por IA (~45 s, com conferência humana), nome e descrição lidos das fotos uma vez e guardados (“Aprimorar descrição”), 3D pela API do Tripo. |
 
 **Nada aqui é dado comercial real.** Os produtos “Nuvem Essencial”, “Brisa Premium” e “Sereno Híbrido” são
@@ -67,7 +67,7 @@ Copie [`.env.example`](.env.example) para `.env.local`.
 | `AI_CLOUD` | não | `0` desliga a IA na nuvem (para usar só o processador local). Vazio: ligada quando as chaves existem |
 | `ADMIN_PIN`, `ADMIN_PIN_EMAIL`, `ADMIN_PIN_PASSWORD` | **não** | Entrada no painel por PIN (veja [`docs/PAINEL.md`](docs/PAINEL.md)). Vazio = só e-mail e senha |
 | `TRAMA_API_URL`, `TRAMA_API_KEY`, `TRAMA_WEBHOOK_SEGREDO` | **não** | Fábrica e logística: envia os pedidos confirmados ao Trama e recebe as etapas ([`docs/INTEGRACAO-TRAMA.md`](docs/INTEGRACAO-TRAMA.md)) |
-| `PAYMENT_PROVIDER`, `MERCADOPAGO_*`, `PAYMENT_BLUE_*` | **não** | Pagamento online plugável: vazio = manual (como hoje), `simulado` (testes) ou `mercadopago`. Ver [`docs/PAGAMENTO.md`](docs/PAGAMENTO.md) |
+| `PAYMENT_PROVIDER`, `MERCADOPAGO_*`, `BLU_*` | **não** | Pagamento online plugável: vazio = manual (como hoje), `simulado` (testes), `mercadopago` ou `blu`. Ver [`docs/PAGAMENTO.md`](docs/PAGAMENTO.md) |
 | `IMAGE_AI_*`, `THREE_D_MODEL_*`, `EMAIL_*` | não | Reservadas para integrações futuras. Não configure ainda |
 
 `NEXT_PUBLIC_*` vai para o navegador: nunca coloque segredos com esse prefixo. Se um segredo vazar para o Git,
