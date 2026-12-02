@@ -60,6 +60,12 @@ function blu(flag: "pago" | "vencido", providerChargeId: string, value = "") {
 const open = (page: Page, order: Order) => page.goto(`/pedido/${order.code}?t=${order.token}`);
 const payment = (page: Page) => page.getByTestId("pagamento");
 
+// Cobranças pendentes que sobraram de outra execução (a Blu falsa recomeça vazia a cada execução): saem do caminho
+// para não entrarem na conferência do aviso de Pix.
+test.beforeAll(async () => {
+  await service().from("payment_charges").update({ status: "expirado" }).eq("provider", "blu").eq("status", "pendente");
+});
+
 test.afterAll(async () => {
   await service().from("orders").delete().like("customer_name", `Pagamento E2E %${unique}`);
 });
@@ -141,6 +147,59 @@ test.describe("celular", () => {
     await expect(payment(page).getByRole("heading", { name: "Pagamento em conferência" })).toBeVisible({ timeout: 20_000 });
     expect(await orderStatus(order)).toBe("recebido");
     expect((await charges(order))[0].status).toBe("divergente");
+  });
+});
+
+test.describe("trocar de forma", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("Pix → cartão → Pix mantém o Pix na tela; pago na escolha de outra forma, a página avisa; pagar em dobro vira alerta", async ({ page, request }) => {
+    const order = await newOrder("troca");
+    await open(page, order);
+    await page.getByTestId("forma-pix").click();
+    const code = await page.getByTestId("pix-copia-e-cola").inputValue();
+
+    await page.getByRole("button", { name: "Pagar de outra forma" }).click();
+    await expect(payment(page).getByRole("heading", { name: "Como você prefere pagar R$ 1.000,00?" })).toBeFocused();
+    await page.getByTestId("forma-cartao").click();
+    await expect(page.getByTestId("abrir-pagina-pagamento")).toBeVisible();
+
+    // Volta para o Pix: o mesmo código, e as consultas automáticas não trocam a tela pelo cartão.
+    await page.getByRole("button", { name: "Pagar de outra forma" }).click();
+    await page.getByTestId("forma-pix").click();
+    await expect(page.getByTestId("pix-copia-e-cola")).toHaveValue(code);
+    await page.waitForTimeout(9_000);
+    await expect(payment(page)).toHaveAttribute("data-estado", "pix");
+    await expect(page.getByTestId("pix-copia-e-cola")).toHaveValue(code);
+    await page.reload();
+    await expect(page.getByTestId("pix-copia-e-cola")).toHaveValue(code);
+
+    // Na escolha de outra forma a página continua conferindo: o Pix cai e ela avisa.
+    await page.getByRole("button", { name: "Pagar de outra forma" }).click();
+    await expect(payment(page)).toHaveAttribute("data-estado", "escolher");
+    const list = await charges(order);
+    expect(list.map((c) => c.provider_charge_id.split(":")[0]).sort()).toEqual(["link", "pix"]);
+    blu("pago", list.find((c) => c.provider_charge_id.startsWith("pix:"))!.provider_charge_id);
+    await expect(payment(page).getByRole("heading", { name: "Pagamento confirmado!" })).toBeVisible({ timeout: 20_000 });
+    expect(await orderStatus(order)).toBe("pago");
+
+    // O cliente também paga o cartão: a cobrança fica paga, o pedido não muda e a equipe recebe o alerta.
+    const link = list.find((c) => c.provider_charge_id.startsWith("link:"))!.provider_charge_id;
+    blu("pago", link);
+    const aviso = await request.post(`/api/pagamentos/aviso?provedor=blu&segredo=${BLU_WEBHOOK_SECRET}`, {
+      data: { id: link.split(":")[1], link_url: "https://link-falso.blu.com.br/x", status: "paid" },
+    });
+    expect(await aviso.json()).toMatchObject({ ok: true, resultado: "pago_duplicado" });
+    const { data } = await service().from("orders").select("status,internal_notes").eq("id", order.id).single();
+    expect(data?.status).toBe("pago");
+    expect(data?.internal_notes).toMatch(/Pagamento em dobro/);
+
+    // Aviso de um link que o site não criou (feito à mão no portal): ignorado, sem pedir reenvio.
+    const unknown = await request.post(`/api/pagamentos/aviso?provedor=blu&segredo=${BLU_WEBHOOK_SECRET}`, {
+      data: { id: "naoexiste123", link_url: "https://link-falso.blu.com.br/naoexiste123" },
+    });
+    expect(unknown.status()).toBe(200);
+    expect(await unknown.json()).toMatchObject({ ok: true, ignorado: true });
   });
 });
 

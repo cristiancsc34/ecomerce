@@ -64,6 +64,10 @@ Documentação da API: https://integracao.useblu.com.br (API Pix Blu e API Link 
 - **Cartão de crédito:** botão **Abrir página de pagamento** (página segura da Blu, em outra aba, em até
   `BLU_MAX_PARCELAS` vezes). Quando o cliente volta para a aba do pedido, ela confere e mostra **Pagamento confirmado**.
 - Quem volta depois encontra o mesmo Pix (não gera outro). Pix vencido: a página pede para gerar um novo.
+- **Pagar de outra forma** volta para a escolha e a página continua conferindo a cobrança anterior (se ela cair, avisa).
+  Antes de abrir outra cobrança, o servidor confere as abertas na Blu; se não conseguir conferir, não abre outra.
+- Pagamento em conferência (valor diferente ou estorno): a página pede para não pagar de novo e não oferece outra
+  cobrança até a equipe resolver.
 - A Blu não tem boleto nessas APIs: a página indica o WhatsApp da loja para outras formas.
 
 **Como o servidor confere:**
@@ -74,8 +78,13 @@ Documentação da API: https://integracao.useblu.com.br (API Pix Blu e API Link 
 - Cartão: `POST /b2b/payment_links` cria o link (documento CPF, sem e-mail e telefone do cliente) e
   `GET /b2b/payment_links/{id}` diz se foi pago (`paid`) ou venceu (`expired`).
 - Aviso de link: a URL tem um segredo (a Blu não assina os avisos); o servidor consulta o link na API antes de gravar.
+  Link que o site não criou (feito à mão no portal da Blu) é ignorado, sem pedir reenvio.
 - Aviso de Pix pago: não traz o identificador da cobrança, então o servidor consulta na Blu as cobranças Pix pendentes
-  (primeiro as do mesmo valor) e grava a que estiver paga.
+  (primeiro todas as do mesmo valor, filtradas no banco) e grava a que estiver paga. Se não achar o pagamento e alguma
+  consulta falhar, responde erro para a Blu reenviar.
+- Pagamento em dobro (o cliente pagou o Pix e o cartão, ou pagou um Pix de pedido já cancelado): a cobrança fica paga,
+  o pedido não muda e a equipe vê o alerta nas observações internas do pedido para devolver o valor
+  (migração `20261202000300_pagamento_em_dobro.sql`).
 - Uma vez por dia, junto com `/api/avisos`, o servidor confere as cobranças pendentes (aviso perdido, Pix vencido).
   Também dá para chamar `/api/pagamentos/conferir` com `Authorization: Bearer <CRON_SECRET>`.
 
@@ -84,15 +93,21 @@ Documentação da API: https://integracao.useblu.com.br (API Pix Blu e API Link 
 1. Pedir à Blu (executivo de contas ou time de integração): token de integração de **homologação** e de
    **produção**, liberação da API Pix (precisa de chave Pix na conta Blu) e da API de Link de Pagamento.
 2. Gerar o segredo do aviso (pelo menos 24 letras e números), por exemplo com `openssl rand -hex 24`.
-3. Pedir à Blu para cadastrar a URL de aviso (Pix e Link de Pagamento):
-   `https://www.azconfort.com.br/api/pagamentos/aviso?provedor=blu&segredo=SEU_SEGREDO`
+3. Pedir à Blu para cadastrar a URL de aviso (Pix e Link de Pagamento) em cada ambiente, cada uma com o seu segredo:
+   - **homologação** → o endereço fixo da prévia na Vercel (domínio da branch), com o segredo do Preview e, se a prévia
+     tiver Deployment Protection, o parâmetro de liberação para automação
+     (`&x-vercel-protection-bypass=CHAVE_DE_LIBERACAO`):
+     `https://ENDERECO-DA-PREVIA/api/pagamentos/aviso?provedor=blu&segredo=SEGREDO_DO_PREVIEW`
+   - **produção** → `https://www.azconfort.com.br/api/pagamentos/aviso?provedor=blu&segredo=SEGREDO_DA_PRODUCAO`
 4. Na Vercel, ambiente **Preview** (variáveis marcadas como **Sensitive**): `PAYMENT_PROVIDER=blu`,
    `BLU_AMBIENTE=homologacao`, `BLU_API_TOKEN` (de homologação), `BLU_WEBHOOK_SECRET` e `SUPABASE_SERVICE_ROLE_KEY`.
-   Homologação **nunca** liga na produção (o cliente acharia que pagou).
+   Homologação **nunca** liga na produção (o cliente acharia que pagou), nem por `BLU_AMBIENTE` nem por `BLU_API_URL`.
 5. Na prévia: pedido de valor baixo → Pix → pagar pelo ambiente de homologação da Blu → conferir que a página do pedido
    mostra **Pagamento confirmado** e que o painel mostra o pedido pago. Repetir com cartão (aprovado e vencido).
 6. Disparar o aviso de teste da Blu (`PUT /b2b/webhook/pix` e `PUT /b2b/webhook`, na documentação) e conferir nos logs
-   da Vercel a resposta 200. Prévias com Deployment Protection barram o aviso: usar a liberação para automação.
+   da Vercel **da prévia** a resposta 200 (o aviso da homologação vai para o endereço da prévia do passo 3). Sem a
+   liberação para automação, a Deployment Protection barra o aviso: nesse caso, na homologação a confirmação vem só
+   pela consulta da página do pedido.
 7. Produção: as mesmas variáveis no ambiente **Production**, com `BLU_AMBIENTE=producao` e o token de produção.
 
 **Perguntas em aberto para a Blu** (o código já trata cada uma de forma segura, mas convém confirmar):
@@ -127,7 +142,8 @@ no site muda. Testes com o provedor simulado por `fetch` falso, como em `tests/u
 
 ## Testar na prévia, sem dinheiro
 
-1. Migração aplicada no banco da prévia.
+1. Migrações aplicadas no banco da prévia (`20261202000200_pagamento_online.sql` e
+   `20261202000300_pagamento_em_dobro.sql`), só com o ok do Cristian.
 2. Na Vercel, ambiente **Preview**: `PAYMENT_PROVIDER=simulado` e `SUPABASE_SERVICE_ROLE_KEY`.
 3. Faça um pedido → **Pagar agora** → página "Pagamento de TESTE" → **Aprovar** → o pedido vira pago.
 

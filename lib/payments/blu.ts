@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { readBluSettings, type BluSettings } from "./blu-config";
-import { PaymentConfigError, WebhookAuthError, type ChargeInput, type ChargeLookup, type ChargeStatus, type PaymentProvider } from "./types";
+import { PaymentConfigError, ProviderApiError, WebhookAuthError, type ChargeInput, type ChargeLookup, type ChargeStatus, type PaymentProvider } from "./types";
 
 /**
  * Blu (API B2B, https://integracao.useblu.com.br):
@@ -24,14 +24,7 @@ export const BLU_PIX_PREFIX = "pix:";
 export const BLU_LINK_PREFIX = "link:";
 
 /** Erro devolvido pela API da Blu (status HTTP 0 = sem resposta). A mensagem nunca leva o token. */
-export class BluApiError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+export class BluApiError extends ProviderApiError {}
 
 // ---------------------------------------------------------------------------
 // Valores e datas
@@ -314,6 +307,10 @@ export function createBluProvider(env: Env = process.env, fetchImpl: Fetch = fet
       if (providerChargeId.startsWith(BLU_PIX_PREFIX)) return "pix";
       if (providerChargeId.startsWith(BLU_LINK_PREFIX)) return "cartao";
       return null;
+    },
+
+    chargeIdPrefix(method) {
+      return method === "pix" ? BLU_PIX_PREFIX : BLU_LINK_PREFIX;
     },
 
     async parseWebhook({ rawBody, headers, url }) {

@@ -1,6 +1,6 @@
 import { activePaymentProvider } from "@/lib/payments";
 import { applyChargeUpdate, reconcilePendingCharges } from "@/lib/payments/service";
-import { PaymentConfigError, WebhookAuthError } from "@/lib/payments/types";
+import { ChargeNotFoundError, PaymentConfigError, WebhookAuthError } from "@/lib/payments/types";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -25,18 +25,31 @@ export async function POST(request: Request) {
 
     if ("reconcile" in update) {
       const report = await reconcilePendingCharges({ method: update.method, amountCents: update.amountCents, limit: 25 });
-      // Nada mudou e houve falha ao consultar: responde erro para o provedor tentar de novo mais tarde.
-      if (report.errors > 0 && report.changed === 0) {
+      // O pagamento do aviso não foi achado e alguma consulta falhou (pode ter sido a dele): responde erro para o
+      // provedor tentar de novo mais tarde. Cobranças que venceram nesta conferência não contam como "achado".
+      if (report.confirmed === 0 && report.errors > 0) {
         console.error(`[pagamento] aviso do ${provider.id}: conferência das pendentes falhou (${report.errors} erro(s)).`);
         return Response.json({ ok: false }, { status: 500 });
+      }
+      if (report.confirmed === 0) {
+        // Pix que não é de pedido do site (cobrado à mão no portal) ou pagamento ainda não visível na consulta: a
+        // página do pedido e a conferência diária pegam o atraso.
+        console.warn(`[pagamento] aviso do ${provider.id}: nenhuma cobrança pendente do site aparece como paga (${report.checked} conferida(s)).`);
       }
       return Response.json({ ok: true, conferidas: report.checked, confirmadas: report.confirmed });
     }
 
-    const result = await applyChargeUpdate(provider.id, update);
-    // Divergência de valor e estorno depois de pago: o aviso foi recebido (200, o provedor não reenvia) e a equipe
-    // vê o alerta nas observações internas do pedido.
-    if (result === "divergente" || result === "estorno_apos_pago") {
+    let result: string;
+    try {
+      result = await applyChargeUpdate(provider.id, update);
+    } catch (e) {
+      // Cobrança que o site não registrou (link criado à mão no portal do provedor): nada a fazer, sem reenvio.
+      if (e instanceof ChargeNotFoundError) return Response.json({ ok: true, ignorado: true });
+      throw e;
+    }
+    // Divergência de valor, estorno depois de pago e pagamento em dobro: o aviso foi recebido (200, o provedor não
+    // reenvia) e a equipe vê o alerta nas observações internas do pedido.
+    if (result === "divergente" || result === "estorno_apos_pago" || result === "pago_duplicado") {
       console.warn(`[pagamento] aviso do ${provider.id} (${update.providerChargeId}): ${result}. Alerta gravado no pedido.`);
     }
     return Response.json({ ok: true, resultado: result });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { checkPaymentAction, startPaymentAction } from "@/lib/orders/payment-actions";
 import type { OnlineMethod } from "@/lib/payments/types";
 import type { OpenCharge, PaymentResult, PaymentState, PixView } from "@/lib/payments/service";
@@ -30,12 +30,18 @@ type Props = {
 
 type View =
   | { kind: "carregando" }
-  | { kind: "escolher"; notice?: string }
+  /** `watch`: há cobrança aberta (o cliente pediu outra forma): a página continua conferindo se a anterior caiu. */
+  | { kind: "escolher"; notice?: string; watch?: boolean }
   | { kind: "pix"; charge: OpenCharge; pix: PixView | null }
   | { kind: "pagina"; charge: OpenCharge }
   | { kind: "pago" }
   | { kind: "analise" }
   | { kind: "encerrado" };
+
+/** Ref do Pix que está na tela (o servidor só reenvia o código quando o Pix aberto é outro). */
+const pixShown = (view: View) => (view.kind === "pix" && view.pix ? view.charge.ref : null);
+
+const CHECKING = "Conferindo com o banco…";
 
 /** Intervalo entre consultas: rápido no começo (o Pix costuma cair em segundos), depois mais espaçado. */
 function pollDelay(elapsedMs: number): number | null {
@@ -75,8 +81,8 @@ function viewFromState(state: PaymentState, previous: View): View {
     case "pendente": {
       const { charge } = state;
       if (charge.method === "pix" || charge.pix) {
-        // As consultas seguintes não reenviam o QR Code: mantém o que a página já tem.
-        const pix = charge.pix ?? (previous.kind === "pix" ? previous.pix : null);
+        // As consultas seguintes não reenviam o QR Code do mesmo Pix: mantém o que a página já tem (só desse Pix).
+        const pix = charge.pix ?? (previous.kind === "pix" && previous.charge.ref === charge.ref ? previous.pix : null);
         return { kind: "pix", charge, pix };
       }
       return { kind: "pagina", charge };
@@ -98,43 +104,58 @@ export function OnlinePayment({ code, token, totalLabel, methods, maxInstallment
   const pollStart = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlight = useRef(false);
+  /** Muda a cada ação do cliente (escolher forma, pedir outra forma): resposta de consulta antiga é descartada. */
+  const epoch = useRef(0);
+  const rootRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
-  const apply = useCallback((result: PaymentResult, opts: { focus?: boolean } = {}) => {
-    if (!result.ok) return false;
-    const next = viewFromState(result.payment, viewRef.current);
-    viewRef.current = next;
-    setView(next);
-    if (next.kind === "pago") {
-      setStatus("Pagamento confirmado!");
-      // A página inteira passa a mostrar "Pagamento confirmado" (etapas, avisos).
-      setTimeout(() => router.refresh(), 2_500);
-    }
-    if (opts.focus) requestAnimationFrame(() => headingRef.current?.focus());
-    return true;
-  }, [router]);
+  const apply = useCallback(
+    (result: PaymentResult, opts: { focus?: boolean } = {}) => {
+      if (!result.ok) return false;
+      const before = viewRef.current;
+      const next = viewFromState(result.payment, before);
+      viewRef.current = next;
+      setView(next);
+      if (next.kind === "pago" && before.kind !== "pago") {
+        setStatus("Pagamento confirmado!");
+        // A página inteira passa a mostrar "Pagamento confirmado" (etapas, avisos).
+        setTimeout(() => router.refresh(), 2_500);
+      }
+      // O foco acompanha a troca de tela quando estava aqui (ex.: no botão "Já paguei", que some) ou em lugar nenhum.
+      const active = document.activeElement;
+      const focusWasHere = !active || active === document.body || Boolean(rootRef.current?.contains(active));
+      if (opts.focus || (next.kind !== before.kind && before.kind !== "carregando" && focusWasHere)) {
+        requestAnimationFrame(() => headingRef.current?.focus());
+      }
+      return true;
+    },
+    [router],
+  );
 
   const check = useCallback(
-    async (opts: { includePix?: boolean; manual?: boolean } = {}) => {
-      if (inFlight.current) return;
-      inFlight.current = true;
+    async (opts: { manual?: boolean } = {}) => {
+      // A consulta manual ("Já paguei") não espera a automática terminar.
+      if (inFlight.current && !opts.manual) return;
+      if (!opts.manual) inFlight.current = true;
+      const myEpoch = epoch.current;
       try {
-        const includePix = opts.includePix ?? (viewRef.current.kind === "pix" && !viewRef.current.pix);
-        const result = await checkPaymentAction(code, token, includePix);
+        const result = await checkPaymentAction(code, token, pixShown(viewRef.current));
+        if (myEpoch !== epoch.current) return;
         if (!result.ok) {
           if (opts.manual) setError(result.error);
           return;
         }
-        const before = viewRef.current.kind;
+        // Na escolha de outra forma, a tela só muda sozinha se o pagamento caiu (ou foi para conferência).
+        if (viewRef.current.kind === "escolher" && (result.payment.state === "pendente" || result.payment.state === "nenhuma")) return;
         apply(result);
         if (opts.manual && result.payment.state === "pendente") {
           setStatus("Ainda não recebemos a confirmação do banco. Pode levar alguns segundos: esta página atualiza sozinha.");
         }
-        if (before === "carregando" && result.payment.state === "pendente") pollStart.current = Date.now();
       } catch {
-        if (opts.manual) setError("Sem conexão agora. Confira a internet e tente de novo.");
+        if (opts.manual && myEpoch === epoch.current) setError("Sem conexão agora. Confira a internet e tente de novo.");
       } finally {
-        inFlight.current = false;
+        if (!opts.manual) inFlight.current = false;
+        if (opts.manual) setStatus((current) => (current === CHECKING ? "" : current));
       }
     },
     [apply, code, token],
@@ -145,20 +166,24 @@ export function OnlinePayment({ code, token, totalLabel, methods, maxInstallment
     let alive = true;
     (async () => {
       try {
-        const result = await checkPaymentAction(code, token, true);
+        const result = await checkPaymentAction(code, token, null);
         if (!alive) return;
-        if (!apply(result)) setView({ kind: "escolher" });
         pollStart.current = Date.now();
+        if (apply(result)) return;
+        if (!result.ok) setError(result.error);
       } catch {
-        if (alive) setView({ kind: "escolher" });
+        if (!alive) return;
+        setError("Sem conexão agora. Confira a internet e tente de novo.");
       }
+      // Sem conseguir conferir: o cliente escolhe a forma (o servidor confere de novo as abertas antes de cobrar).
+      setView({ kind: "escolher" });
     })();
     return () => {
       alive = false;
     };
   }, [apply, code, token]);
 
-  const waiting = view.kind === "pix" || view.kind === "pagina";
+  const waiting = view.kind === "pix" || view.kind === "pagina" || (view.kind === "escolher" && Boolean(view.watch));
 
   // Enquanto espera: consulta de tempos em tempos (para quando a aba some e volta a consultar ao reaparecer).
   useEffect(() => {
@@ -188,26 +213,30 @@ export function OnlinePayment({ code, token, totalLabel, methods, maxInstallment
       const r = round;
       void check().then(() => schedule(r));
     };
-    schedule(round);
+    // Parada (passou do tempo): volta com "Já paguei", com outra forma ou com a volta à aba.
+    if (!stopped) schedule(round);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
       if (timer.current) clearTimeout(timer.current);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [waiting, check]);
+  }, [waiting, stopped, check]);
 
   async function start(method: OnlineMethod | null) {
+    epoch.current += 1;
     setBusy(method ?? "unica");
     setError(null);
     setStatus("");
     setStopped(false);
+    let leaving = false;
     try {
       const result = await startPaymentAction(code, token, method);
       if (!result.ok) return setError(result.error);
       const payment = result.payment;
       if (payment.state === "pendente" && payment.charge.sameTab && payment.charge.checkoutUrl) {
         // Mercado Pago e simulado: a página do provedor devolve o cliente para cá.
+        leaving = true;
         window.location.assign(payment.charge.checkoutUrl);
         return;
       }
@@ -216,14 +245,15 @@ export function OnlinePayment({ code, token, totalLabel, methods, maxInstallment
     } catch {
       setError("Sem conexão agora. Confira a internet e tente de novo.");
     } finally {
-      setBusy(null);
+      // Indo para a página do provedor: o botão continua em "Abrindo…" (sem segundo clique).
+      if (!leaving) setBusy(null);
     }
   }
 
   async function confirmNow() {
     setBusy("conferir");
     setError(null);
-    setStatus("Conferindo com o banco…");
+    setStatus(CHECKING);
     pollStart.current = Date.now();
     setStopped(false);
     await check({ manual: true });
@@ -231,9 +261,15 @@ export function OnlinePayment({ code, token, totalLabel, methods, maxInstallment
   }
 
   function changeMethod() {
+    epoch.current += 1;
     setError(null);
     setStatus("");
-    setView({ kind: "escolher", notice: "Já pagou? Não pague de novo: a confirmação pode levar alguns minutos e esta página avisa." });
+    setStopped(false);
+    pollStart.current = Date.now();
+    const next: View = { kind: "escolher", notice: "Já pagou? Não pague de novo: a confirmação pode levar alguns minutos e esta página avisa.", watch: true };
+    viewRef.current = next;
+    setView(next);
+    requestAnimationFrame(() => headingRef.current?.focus());
   }
 
   const help = helpHref ? (
@@ -253,23 +289,30 @@ export function OnlinePayment({ code, token, totalLabel, methods, maxInstallment
     </p>
   ) : null;
 
-  const statusLine = (
-    <p role="status" aria-live="polite" className="text-sm text-ink">
-      {status}
-    </p>
+  // Uma região de avisos só, que existe desde o começo: o leitor de tela anuncia o que muda (inclusive "Pagamento
+  // confirmado!" quando a tela inteira troca).
+  const frame = (children: ReactNode) => (
+    <div ref={rootRef}>
+      {children}
+      <p role="status" aria-live="polite" className={view.kind === "pago" || !status ? "sr-only" : "mt-3 text-sm text-ink"}>
+        {status}
+      </p>
+    </div>
   );
 
+  if (view.kind === "encerrado") return null;
+
   if (view.kind === "carregando") {
-    return (
+    return frame(
       <div className="space-y-3" data-testid="pagamento" aria-busy="true">
         <p className="text-sm text-muted">Carregando o pagamento…</p>
         <div className="h-12 w-full animate-pulse rounded-full bg-sky-mist/70 sm:w-72" />
-      </div>
+      </div>,
     );
   }
 
   if (view.kind === "pago") {
-    return (
+    return frame(
       <div className="flex items-start gap-3" data-testid="pagamento" data-estado="pago">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-success text-white" aria-hidden="true">
           <CheckIcon className="h-5 w-5" />
@@ -279,39 +322,38 @@ export function OnlinePayment({ code, token, totalLabel, methods, maxInstallment
             Pagamento confirmado!
           </h2>
           <p className="mt-1 text-ink">Recebemos o seu pagamento de {totalLabel}. Agora é com a gente: preparamos o seu pedido.</p>
-          {statusLine}
         </div>
-      </div>
+      </div>,
     );
   }
 
   if (view.kind === "analise") {
-    return (
+    return frame(
       <div className="space-y-2" data-testid="pagamento" data-estado="analise">
-        <h2 className="text-lg font-bold text-deep-fjord">Pagamento em conferência</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="text-lg font-bold text-deep-fjord outline-none">
+          Pagamento em conferência
+        </h2>
         <p className="text-ink">
           O banco avisou um pagamento que a loja precisa conferir antes de confirmar o pedido. Não pague de novo: a loja fala
           com você. Se preferir, {help}.
         </p>
-      </div>
+      </div>,
     );
   }
 
-  if (view.kind === "encerrado") return null;
-
   if (view.kind === "escolher") {
     if (!methods) {
-      return (
+      return frame(
         <div className="space-y-2" data-testid="pagar-agora">
           <Button size="lg" onClick={() => start(null)} loading={busy === "unica"} loadingLabel="Abrindo o pagamento…" className="w-full sm:w-auto">
             Pagar agora ({totalLabel})
           </Button>
           <p className="text-sm text-muted">Na página segura de pagamento. O pedido é confirmado assim que o pagamento cair.</p>
           {errorBox}
-        </div>
+        </div>,
       );
     }
-    return (
+    return frame(
       <div className="space-y-3" data-testid="pagamento" data-estado="escolher">
         <h2 ref={headingRef} tabIndex={-1} className="text-lg font-bold text-deep-fjord outline-none">
           Como você prefere pagar {totalLabel}?
@@ -326,7 +368,7 @@ export function OnlinePayment({ code, token, totalLabel, methods, maxInstallment
           {methods.includes("pix") ? (
             <MethodOption
               title="Pix"
-              detail="Aprovação na hora. Copia e cola ou QR Code, aqui mesmo."
+              detail="Copia e cola ou QR Code, aqui mesmo. O pedido é confirmado assim que o Pix cair."
               busy={busy === "pix"}
               disabled={busy !== null}
               onClick={() => start("pix")}
@@ -352,13 +394,13 @@ export function OnlinePayment({ code, token, totalLabel, methods, maxInstallment
             forma? {help}.
           </span>
         </p>
-      </div>
+      </div>,
     );
   }
 
   if (view.kind === "pix") {
     const until = validUntil(view.pix?.expiresAt ?? view.charge.expiresAt);
-    return (
+    return frame(
       <div className="space-y-4" data-testid="pagamento" data-estado="pix">
         <div>
           <h2 ref={headingRef} tabIndex={-1} className="text-lg font-bold text-deep-fjord outline-none">
@@ -398,7 +440,6 @@ export function OnlinePayment({ code, token, totalLabel, methods, maxInstallment
         )}
 
         <WaitingBox stopped={stopped} unverified={view.charge.unverified} />
-        {statusLine}
         {errorBox}
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           <Button variant="secondary" onClick={confirmNow} loading={busy === "conferir"} loadingLabel="Conferindo…">
@@ -410,14 +451,14 @@ export function OnlinePayment({ code, token, totalLabel, methods, maxInstallment
             </Button>
           ) : null}
         </div>
-      </div>
+      </div>,
     );
   }
 
   // Página do provedor em outra aba (cartão na Blu) ou cobrança de página única que o cliente já abriu.
   const url = view.charge.checkoutUrl;
   const sameTab = view.charge.sameTab;
-  return (
+  return frame(
     <div className="space-y-4" data-testid="pagamento" data-estado="pagina">
       <div>
         <h2 ref={headingRef} tabIndex={-1} className="text-lg font-bold text-deep-fjord outline-none">
@@ -442,10 +483,7 @@ export function OnlinePayment({ code, token, totalLabel, methods, maxInstallment
         )
       ) : null}
       {sameTab ? null : (
-        <>
-          <WaitingBox stopped={stopped} unverified={view.charge.unverified} text="Depois de pagar, volte para esta aba: ela atualiza sozinha quando o banco aprovar." />
-          {statusLine}
-        </>
+        <WaitingBox stopped={stopped} unverified={view.charge.unverified} text="Depois de pagar, volte para esta aba: ela atualiza sozinha quando o banco aprovar." />
       )}
       {errorBox}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -460,7 +498,7 @@ export function OnlinePayment({ code, token, totalLabel, methods, maxInstallment
           </Button>
         ) : null}
       </div>
-    </div>
+    </div>,
   );
 }
 

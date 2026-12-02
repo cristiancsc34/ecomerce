@@ -75,6 +75,10 @@ export function readBluSettings(env: Env): { ok: true; settings: BluSettings } |
   }
   const baseUrl = parseBaseUrl(env.BLU_API_URL, ambiente, env);
   if (!baseUrl) return { ok: false, reason: "BLU_API_URL precisa ser um endereço https:// sem usuário, senha ou parâmetros." };
+  if ((ambiente === "producao" || isProduction(env)) && new URL(baseUrl).hostname === new URL(BASE_URL.homologacao).hostname) {
+    // Mesmo motivo: a homologação não recebe dinheiro, mas devolveria "pago" e o pedido seria confirmado.
+    return { ok: false, reason: "BLU_API_URL aponta para a homologação da Blu: na produção, deixe em branco (ou use o endereço de produção)." };
+  }
   const token = env.BLU_API_TOKEN?.trim() ?? "";
   if (!token) return { ok: false, reason: "Falta BLU_API_TOKEN." };
   const webhookSecret = env.BLU_WEBHOOK_SECRET?.trim() ?? "";

@@ -109,7 +109,9 @@ export function OrderView({
           <h3 className="mt-5 font-semibold">O que acontece agora</h3>
           <ol className="mt-2 space-y-2 text-sm">
             {[
-              canPayOnline
+              order.status !== "recebido" && !off
+                ? "Pagamento confirmado."
+                : canPayOnline
                 ? onlinePayment?.methods
                   ? "Pague abaixo, com Pix ou cartão. O pedido é confirmado assim que o pagamento cair."
                   : "Pague pelo botão abaixo. O pedido é confirmado assim que o pagamento cair."

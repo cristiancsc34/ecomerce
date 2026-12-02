@@ -96,7 +96,20 @@ export type PaymentProvider = {
   checkStatus?(providerChargeId: string): Promise<ChargeLookup>;
   /** Forma de uma cobrança já criada (provedor com `methods`). */
   methodOf?(providerChargeId: string): OnlineMethod | null;
+  /** Começo do identificador das cobranças de uma forma (ex.: "pix:"), para filtrar no banco. */
+  chargeIdPrefix?(method: OnlineMethod): string;
 };
 
 export class PaymentConfigError extends Error {}
 export class WebhookAuthError extends Error {}
+/** O aviso fala de uma cobrança que o site não registrou (ex.: link criado à mão no portal do provedor). */
+export class ChargeNotFoundError extends Error {}
+/** Erro da API do provedor (status HTTP; 0 = sem resposta). 404 = o provedor não conhece a cobrança. */
+export class ProviderApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}

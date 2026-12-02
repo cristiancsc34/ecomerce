@@ -27,13 +27,15 @@ export async function startPaymentAction(code: string, token: string, method?: s
 
 /**
  * Situação do pagamento, consultada pela página do pedido ao abrir e enquanto o cliente paga (o servidor pergunta
- * ao provedor; o navegador nunca confirma nada). `includePix` devolve o QR Code do Pix aberto.
+ * ao provedor; o navegador nunca confirma nada). `pixShown`: `ref` do Pix que a página já mostra (o servidor só
+ * reenvia o copia e cola e o QR Code quando o Pix aberto é outro).
  */
-export async function checkPaymentAction(code: string, token: string, includePix = false): Promise<PaymentResult> {
+export async function checkPaymentAction(code: string, token: string, pixShown: string | null = null): Promise<PaymentResult> {
   if (!rateLimit(`conferir-pagamento:${await clientIp()}`, { limit: 40, windowMs: ONE_MINUTE }).allowed) {
     return { ok: false, error: "Muitas consultas seguidas. Aguarde um instante." };
   }
-  return checkPayment(String(code ?? ""), String(token ?? ""), { includePix: includePix === true });
+  const shown = typeof pixShown === "string" && /^[0-9a-f]{16}$/.test(pixShown) ? pixShown : null;
+  return checkPayment(String(code ?? ""), String(token ?? ""), { pixShown: shown });
 }
 
 /** Botões da página simulada. Só com PAYMENT_PROVIDER=simulado, e nunca na produção. */

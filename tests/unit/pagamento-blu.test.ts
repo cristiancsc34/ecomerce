@@ -87,6 +87,10 @@ describe("Blu: configuração", () => {
     expect(base({ BLU_API_URL: "http://api.blu.com.br" })).toMatch(/https/);
     expect(base({ BLU_API_URL: "https://u:s@api.blu.com.br" })).toMatch(/https/);
     expect(readBluSettings({ ...BLU, BLU_AMBIENTE: "producao", VERCEL_ENV: "production", BLU_API_URL: "http://localhost:4010" }).ok).toBe(false);
+    // Produção apontando para a homologação: a Blu de teste diria "pago" sem dinheiro nenhum.
+    expect(base({ BLU_AMBIENTE: "producao", BLU_API_URL: "https://api-hlg.blu.com.br" })).toMatch(/homologação/);
+    expect(base({ BLU_AMBIENTE: "producao", VERCEL_ENV: "production", BLU_API_URL: "https://api-hlg.blu.com.br/" })).toMatch(/homologação/);
+    expect(base({ BLU_API_URL: "https://api-hlg.blu.com.br" })).toBe("https://api-hlg.blu.com.br");
   });
 
   it("segredo do aviso curto e parcelas fora de 1 a 12 bloqueiam", () => {
