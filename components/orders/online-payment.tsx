@@ -164,8 +164,10 @@ export function OnlinePayment({ code, token, totalLabel, methods, maxInstallment
   useEffect(() => {
     if (!waiting) return;
     let cancelled = false;
-    const schedule = () => {
-      if (cancelled) return;
+    // Cada volta à aba começa uma rodada nova; a rodada antiga para (sem consultas em dobro).
+    let round = 0;
+    const schedule = (r: number) => {
+      if (cancelled || r !== round) return;
       const delay = pollDelay(Date.now() - pollStart.current);
       if (delay === null) {
         setStopped(true);
@@ -173,7 +175,7 @@ export function OnlinePayment({ code, token, totalLabel, methods, maxInstallment
       }
       timer.current = setTimeout(async () => {
         if (document.visibilityState === "visible") await check();
-        schedule();
+        schedule(r);
       }, delay);
     };
     const onVisible = () => {
@@ -182,9 +184,11 @@ export function OnlinePayment({ code, token, totalLabel, methods, maxInstallment
       pollStart.current = Date.now();
       setStopped(false);
       if (timer.current) clearTimeout(timer.current);
-      void check().then(schedule);
+      round += 1;
+      const r = round;
+      void check().then(() => schedule(r));
     };
-    schedule();
+    schedule(round);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
