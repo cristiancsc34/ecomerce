@@ -163,10 +163,11 @@ Na primeira vez em uma máquina nova, rode `npx playwright install chromium` ant
 ## Deploy (Vercel)
 
 <!-- kit:remover -->
-**No ar:** https://www.azconfort.com.br — projeto `cuxoes` na Vercel (nome técnico), ligado a este repositório. Qual
-branch publica a produção sozinha a cada push: **a confirmar com o Cristian**. A vitrine no ar não está em modo
+**No ar:** https://www.azconfort.com.br — projeto `azconfort` na Vercel (conta `cristians-projects-006bedc2`), onde
+estão os domínios `www.azconfort.com.br` e `azconfort.com.br` e as prévias dos PRs deste repositório. Qual branch
+publica a produção sozinha a cada push: **a confirmar com o Cristian**. A vitrine no ar não está em modo
 demonstração: esse modo põe `noindex` em todas as páginas e “Versão de demonstração” no rodapé, e a loja no ar não tem
-nenhum dos dois (conferido em 30/11/2026).
+nenhum dos dois (conferido em 29/11/2026).
 
 **Painel online:** https://www.azconfort.com.br/admin (PIN), ligado ao projeto Supabase `cuxoes`
 (`pcrxojzztizrpjwxwvhz`) da conta do Cristian, com cadastro público desligado. Antes de aplicar uma migração nova lá,
