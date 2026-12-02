@@ -6,9 +6,12 @@
   que não existem; nas imagens geradas, o produto não muda e nenhum outro móvel/objeto é acrescentado.
 - **Mudanças de direção** (ex.: estilo das fotos) só depois do “ok” dele; antes, pesquisar referências do mercado e
   trazer opções para comparar.
-- **Contas:** usar só as contas do Cristian (Vercel `cristians-projects-006bedc2`, projeto `cuxoes`). **Nunca mexer na
-  conta Atlas** (“atlas-solucoes-digitais”), nem em Vercel nem em Supabase, mesmo que um conector desta sessão esteja
-  ligado a ela.
+- **Contas:** usar só as contas do Cristian (Vercel `cristians-projects-006bedc2`, projeto `cuxoes`). **Nada da AzConfort
+  vai para a conta Atlas** (“atlas-solucoes-digitais”) — nem Vercel, nem Supabase, nem Resend, nem qualquer outro
+  serviço: não criar, não alterar e não consultar nada lá, mesmo que um conector desta sessão esteja ligado a ela.
+  Outros projetos dessa conta não entram neste repositório, nem citados.
+- **Onde fica cada coisa** (site, DNS, banco, e-mail) e como conferir: [`docs/INFRA.md`](docs/INFRA.md). Ler antes de
+  qualquer diagnóstico de infraestrutura.
 
 ## Loja AzConfort — como trabalhar no backlog
 
