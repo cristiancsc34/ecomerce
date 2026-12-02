@@ -156,10 +156,13 @@ for (const { width, height, label } of [
 
     test("CEP com 8 números preenche o endereço sem tocar em Buscar (uma chamada só)", async ({ page }) => {
       writeFileSync(VIACEP_LOG, "");
+      // O servidor guarda o endereço de cada CEP por 10 minutos (lib/shipping/viacep.ts): cada tamanho de tela usa
+      // CEPs próprios, para a contagem de chamadas valer nos dois.
+      const [first, second] = width >= 1024 ? ["88015300", "88015301"] : ["88015200", "88015201"];
       await openCheckout(page);
       const cep = page.getByLabel("CEP");
       await cep.click();
-      await cep.pressSequentially("88015200");
+      await cep.pressSequentially(first);
       // Enter logo em seguida não repete a busca em andamento.
       await cep.press("Enter");
       await expect(page.getByLabel("Rua")).toHaveValue("Rua do Teste");
@@ -170,12 +173,12 @@ for (const { width, height, label } of [
       // Buscar depois da busca automática também não consulta de novo o mesmo CEP.
       await page.getByRole("button", { name: "Buscar endereço pelo CEP" }).click();
       await expect(page.getByText("Endereço encontrado. Confira e informe o número.")).toBeVisible();
-      expect(viacepCalls()).toEqual(["88015200"]);
+      expect(viacepCalls()).toEqual([first]);
       // Outro CEP busca de novo.
       await cep.fill("");
-      await cep.pressSequentially("88015201");
+      await cep.pressSequentially(second);
       await expect(page.getByText("Endereço encontrado. Confira e informe o número.")).toBeVisible();
-      expect(viacepCalls()).toEqual(["88015200", "88015201"]);
+      expect(viacepCalls()).toEqual([first, second]);
     });
 
     test("enviar vazio: lista 'Revise N campos' no topo, com links que focam o campo", async ({ page }) => {
