@@ -28,6 +28,12 @@ function vercelPreviewUrl(): string | null {
   return host ? `https://${host.replace(/^https?:\/\//, "")}` : null;
 }
 
+/** localhost, 127.x.x.x, [::1] ou 0.0.0.0, com ou sem porta e protocolo. */
+function isLocalAddress(url: string): boolean {
+  const host = url.replace(/^[a-z]+:\/\//i, "").split(/[/?#]/)[0].replace(/:\d+$/, "").toLowerCase();
+  return host === "localhost" || host.endsWith(".localhost") || /^127\./.test(host) || host === "[::1]" || host === "0.0.0.0";
+}
+
 /**
  * URL canônica da loja (canonical, sitemap, Open Graph e JSON-LD).
  *
@@ -36,10 +42,21 @@ function vercelPreviewUrl(): string | null {
  * - Em produção sem a variável: nunca cai em localhost. Na prévia da Vercel usa
  *   o endereço da própria prévia; no resto, falha com mensagem clara (o build
  *   para em vez de publicar canonical/sitemap apontando para localhost).
+ * - Na produção da Vercel (loja no ar), recusa `NEXT_PUBLIC_SITE_URL` apontando
+ *   para localhost ou 127.0.0.1 (issue #27): o build falha com mensagem clara.
  */
 export function siteUrl(): string {
   const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (raw) return raw.replace(/\/+$/, "");
+  if (raw) {
+    const url = raw.replace(/\/+$/, "");
+    if (isProduction() && vercelEnv() === "production" && isLocalAddress(url)) {
+      throw new Error(
+        `NEXT_PUBLIC_SITE_URL="${url}" aponta para o computador local. Na produção da Vercel ela precisa ser o ` +
+          "endereço final da loja (ex.: https://www.azconfort.com.br): canonical, sitemap, Open Graph e JSON-LD usam esse endereço.",
+      );
+    }
+    return url;
+  }
   if (!isProduction()) return LOCAL_SITE_URL;
 
   if (vercelEnv() === "preview") {

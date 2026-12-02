@@ -75,6 +75,82 @@ describe("siteUrl()", () => {
   });
 });
 
+describe("siteUrl() na produção da Vercel com endereço local (issue #27)", () => {
+  it.each(["http://localhost:3000", "http://127.0.0.1:3000/", "localhost", "https://loja.localhost", "http://[::1]:3000"])(
+    "recusa %s com mensagem clara",
+    async (value) => {
+      vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("VERCEL_ENV", "production");
+      vi.stubEnv("NEXT_PUBLIC_SITE_URL", value);
+      const { siteUrl } = await loadSite();
+      expect(() => siteUrl()).toThrow(/aponta para o computador local/);
+    },
+  );
+
+  it("aceita o endereço final da loja", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://www.azconfort.com.br");
+    const { siteUrl } = await loadSite();
+    expect(siteUrl()).toBe("https://www.azconfort.com.br");
+  });
+
+  it("um domínio que só contém a palavra localhost não é local", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://localhost-moveis.com.br");
+    const { siteUrl } = await loadSite();
+    expect(siteUrl()).toBe("https://localhost-moveis.com.br");
+  });
+
+  it("fora da produção da Vercel (CI, next start local, prévia), localhost continua aceito", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "http://localhost:3000");
+    let { siteUrl } = await loadSite();
+    expect(siteUrl()).toBe("http://localhost:3000");
+    vi.stubEnv("VERCEL_ENV", "preview");
+    ({ siteUrl } = await loadSite());
+    expect(siteUrl()).toBe("http://localhost:3000");
+  });
+});
+
+describe("catalogSource() na prévia e com Supabase pela metade (issue #27)", () => {
+  it("na prévia da Vercel, sem Supabase e sem CATALOG_SOURCE, não derruba o build: demonstração com aviso", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("VERCEL_ENV", "preview");
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { catalogSource, isDemoMode } = await loadSite();
+    expect(catalogSource()).toBe("demo");
+    expect(isDemoMode()).toBe(true);
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(String(error.mock.calls[0][0])).toMatch(/modo demonstração/);
+  });
+
+  it.each([
+    ["só a URL", "NEXT_PUBLIC_SUPABASE_URL", "https://exemplo.supabase.co"],
+    ["só a chave pública", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "chave-publica-de-teste"],
+  ])("com %s do Supabase, é o mesmo que sem Supabase", async (_label, name, value) => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv(name, value);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { catalogSource, isSupabaseConfigured } = await loadSite();
+    expect(isSupabaseConfigured()).toBe(false);
+    expect(catalogSource()).toBe("demo");
+    expect(error).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY"])(
+    "na produção da Vercel, só %s definida também falha como sem Supabase",
+    async (name) => {
+      vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("VERCEL_ENV", "production");
+      vi.stubEnv(name, "valor-de-teste");
+      const { catalogSource, IMPLICIT_DEMO_MESSAGE } = await loadSite();
+      expect(() => catalogSource()).toThrow(IMPLICIT_DEMO_MESSAGE);
+    },
+  );
+});
+
 describe("catalogSource() / isDemoMode()", () => {
   it("em desenvolvimento, sem Supabase, entra em demonstração sem alarde", async () => {
     vi.stubEnv("NODE_ENV", "development");
