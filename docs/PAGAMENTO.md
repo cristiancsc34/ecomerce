@@ -99,8 +99,10 @@ Documentação da API: https://integracao.useblu.com.br (API Pix Blu e API Link 
      (`&x-vercel-protection-bypass=CHAVE_DE_LIBERACAO`):
      `https://ENDERECO-DA-PREVIA/api/pagamentos/aviso?provedor=blu&segredo=SEGREDO_DO_PREVIEW`
    - **produção** → `https://www.azconfort.com.br/api/pagamentos/aviso?provedor=blu&segredo=SEGREDO_DA_PRODUCAO`
-4. Na Vercel, ambiente **Preview** (variáveis marcadas como **Sensitive**): `PAYMENT_PROVIDER=blu`,
-   `BLU_AMBIENTE=homologacao`, `BLU_API_TOKEN` (de homologação), `BLU_WEBHOOK_SECRET` e `SUPABASE_SERVICE_ROLE_KEY`.
+4. Na Vercel, ambiente **Preview**, só na branch da prévia do passo 3 (as outras prévias seguem como estão):
+   `PAYMENT_PROVIDER=blu`, `BLU_AMBIENTE=homologacao`, `BLU_API_TOKEN` (de homologação), `BLU_WEBHOOK_SECRET` e
+   `SUPABASE_SERVICE_ROLE_KEY`. Token e chave como **Sensitive**. O `BLU_WEBHOOK_SECRET` da homologação pode ficar
+   **Encrypted**, para ler o valor na hora de montar a URL do passo 3 (Sensitive não mostra o valor depois de salvo).
    Homologação **nunca** liga na produção (o cliente acharia que pagou), nem por `BLU_AMBIENTE` nem por `BLU_API_URL`.
 5. Na prévia: pedido de valor baixo → Pix → pagar pelo ambiente de homologação da Blu → conferir que a página do pedido
    mostra **Pagamento confirmado** e que o painel mostra o pedido pago. Repetir com cartão (aprovado e vencido).
@@ -144,7 +146,8 @@ no site muda. Testes com o provedor simulado por `fetch` falso, como em `tests/u
 
 1. Migrações aplicadas no banco da prévia (`20261202000200_pagamento_online.sql` e
    `20261202000300_pagamento_em_dobro.sql`), só com o ok do Cristian.
-2. Na Vercel, ambiente **Preview**: `PAYMENT_PROVIDER=simulado` e `SUPABASE_SERVICE_ROLE_KEY`.
+2. Na Vercel, ambiente **Preview**, só na branch que vai testar: `PAYMENT_PROVIDER=simulado` e
+   `SUPABASE_SERVICE_ROLE_KEY`.
 3. Faça um pedido → **Pagar agora** → página "Pagamento de TESTE" → **Aprovar** → o pedido vira pago.
 
 ## Perguntas para outro banco
