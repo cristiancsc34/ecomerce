@@ -145,6 +145,13 @@ export type Product = {
   status: ProductStatus;
   /** Produto de demonstração: nunca pode ser publicado. */
   isDemo: boolean;
+  /**
+   * Vitrine de demonstração (issue #29): produto de demonstração do catálogo
+   * real, mostrado só para apresentar a loja (fotos, 3D e AR). Não tem preço
+   * na interface, não entra na sacola e não vira pedido. Ausente = à venda
+   * normalmente (inclusive no modo demonstração, que simula a compra).
+   */
+  showcaseOnly?: boolean;
   priceCents: number | null;
   compareAtPriceCents: number | null;
   currency: "BRL";

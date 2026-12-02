@@ -38,6 +38,8 @@ export async function generateMetadata({ params }: PageProps<"/produtos/[slug]">
     title,
     description,
     alternates: { canonical: path },
+    // Produto de demonstração (issue #29): fora do Google, sempre.
+    ...(product.isDemo ? { robots: { index: false, follow: false } } : {}),
     openGraph: {
       ...OPEN_GRAPH_BASE,
       type: "website",

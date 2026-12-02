@@ -17,7 +17,7 @@ export function ProductCard({
 }) {
   const image = primaryImage(product);
   const has3d = Boolean(model3d(product));
-  const hasPrice = fromPriceCents(product) !== null;
+  const hasPrice = !product.showcaseOnly && fromPriceCents(product) !== null;
   const Heading = headingLevel;
 
   return (
@@ -32,6 +32,11 @@ export function ProductCard({
         {has3d ? (
           <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded bg-deep-fjord px-1.5 py-0.5 text-xs font-bold text-white">
             <CubeIcon className="h-3.5 w-3.5" aria-hidden="true" /> 3D
+          </span>
+        ) : null}
+        {product.showcaseOnly ? (
+          <span className="absolute right-2 top-2 rounded bg-white/95 px-1.5 py-0.5 text-xs font-bold text-deep-fjord ring-1 ring-line">
+            Demonstração
           </span>
         ) : null}
       </div>

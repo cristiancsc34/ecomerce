@@ -5,14 +5,22 @@ import type { Product } from "@/lib/catalog/types";
 /** Texto exibido enquanto o produto não tem preço confirmado (nunca inventar um). */
 export const NO_PRICE_LABEL = "Preço em breve";
 
+/** Vitrine de demonstração (issue #29): no lugar do preço, na ficha. */
+export const SHOWCASE_MESSAGE = "Produto de demonstração, ainda não está à venda";
+/** Versão curta, nos cards da vitrine e na barra do celular. */
+export const SHOWCASE_SHORT_LABEL = "Ainda não está à venda";
+
 /** Preço "a partir de" para listagens. Nunca exibe desconto sem preço "de" legítimo. */
 export function ProductPrice({
   product,
   size = "md",
 }: {
-  product: Pick<Product, "priceCents" | "variants" | "compareAtPriceCents" | "isDemo">;
+  product: Pick<Product, "priceCents" | "variants" | "compareAtPriceCents" | "isDemo" | "showcaseOnly">;
   size?: "md" | "lg";
 }) {
+  if (product.showcaseOnly) {
+    return <p className="text-sm font-semibold text-muted">{SHOWCASE_SHORT_LABEL}</p>;
+  }
   const from = fromPriceCents(product);
   if (from === null) {
     return <p className="text-sm font-semibold text-muted">{NO_PRICE_LABEL}</p>;

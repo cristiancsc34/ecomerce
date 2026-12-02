@@ -141,7 +141,27 @@ export async function markAsRealProductAction(productId: string): Promise<Action
   const supabase = await createSessionClient();
   const { error } = await supabase.from("products").update({ is_demo: false }).eq("id", productId).eq("status", "draft");
   if (error) return { ok: false, error: friendlyDbError(error) };
+  // Demonstração em rascunho aparece na vitrine (issue #29): ao converter, ela sai na hora.
+  updateTag(CATALOG_TAG);
   return { ok: true };
+}
+
+/**
+ * Tira da vitrine todos os produtos de demonstração de uma vez (issue #29): desmarca
+ * `is_demo` dos rascunhos. Eles viram rascunho comum, invisível ao público. Preço, fotos e
+ * textos não mudam. Só admin (o banco também só deixa admin mudar `is_demo`).
+ */
+export async function removeAllDemosFromStoreAction(): Promise<ActionResult<{ count: number }>> {
+  try {
+    await requireStaffAction("admin", "itens");
+  } catch (e) {
+    return fail(e);
+  }
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.from("products").update({ is_demo: false }).eq("is_demo", true).eq("status", "draft").select("id");
+  if (error) return { ok: false, error: friendlyDbError(error) };
+  updateTag(CATALOG_TAG);
+  return { ok: true, data: { count: data?.length ?? 0 } };
 }
 
 /** Exclui rascunhos/arquivados (só admin) e limpa arquivos que ficaram sem uso. */

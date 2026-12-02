@@ -50,6 +50,7 @@ export function ProductView({ product, preview = false }: { product: Product; pr
     stockQuantity: product.stockQuantity,
     variants: product.variants,
     isDemo: product.isDemo,
+    showcaseOnly: product.showcaseOnly,
   };
   const showSpecs = hasConfirmedSpecs(product) || product.variants.some((v) => v.size || v.widthCm);
 
@@ -89,6 +90,7 @@ export function ProductView({ product, preview = false }: { product: Product; pr
 
           <div className="min-w-0 space-y-4 px-4 pb-5 pt-2 lg:px-0 lg:pt-0">
             {preview ? <Badge tone="dark">Pré-visualização</Badge> : null}
+            {product.showcaseOnly ? <Badge tone="demo">Demonstração</Badge> : null}
             <h1 className="text-xl font-semibold leading-snug text-ink sm:text-2xl">{product.name}</h1>
             {showSpecs ? (
               <a href="#especificacoes-titulo" className="link inline-flex min-h-11 items-center text-sm">

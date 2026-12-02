@@ -7,6 +7,7 @@ import { formatPrice } from "@/lib/catalog/money";
 import { fromPriceCents } from "@/lib/catalog/product-helpers";
 import { normalizeText } from "@/lib/catalog/query";
 import { PRODUCT_STATUSES, STATUS_LABELS, type ProductStatus } from "@/lib/catalog/types";
+import { RemoveDemosButton } from "@/components/admin/remove-demos-button";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { PageHeader, ProductThumb, ReadinessMeter } from "@/components/admin/ui";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +20,7 @@ export const metadata: Metadata = { title: "Produtos" };
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", timeZone: "America/Sao_Paulo" });
 
 export default async function AdminProductsPage({ searchParams }: PageProps<"/admin/produtos">) {
-  await requireStaffPage("editor", "itens");
+  const staff = await requireStaffPage("editor", "itens");
   const params = await searchParams;
   const status = (PRODUCT_STATUSES as readonly string[]).includes(String(params.status))
     ? (params.status as ProductStatus)
@@ -31,6 +32,8 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
   const term = normalizeText(q);
   const matchesQ = all.filter((p) => !term || normalizeText(`${p.name} ${p.slug} ${p.sku ?? ""} ${p.category?.name ?? ""}`).includes(term));
   const products = status ? matchesQ.filter((p) => p.status === status) : matchesQ;
+  // Demonstrações em rascunho aparecem na vitrine (issue #29).
+  const demosInStore = all.filter((p) => p.isDemo && p.status === "draft").length;
   const countFor = (s: ProductStatus | null) => (s ? matchesQ.filter((p) => p.status === s).length : matchesQ.length);
 
   const href = (s: ProductStatus | null) => {
@@ -48,6 +51,8 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
         subtitle={`${all.length} produto(s) no catálogo`}
         actions={<ButtonLink href="/admin/produtos/novo">Novo produto</ButtonLink>}
       />
+
+      {staff.role === "admin" && demosInStore > 0 ? <RemoveDemosButton count={demosInStore} /> : null}
 
       <div className="mb-4 space-y-3">
         <form action="/admin/produtos" method="get" role="search" className="relative">
