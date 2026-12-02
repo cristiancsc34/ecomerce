@@ -45,8 +45,9 @@ quando a sessão começa). Regra completa em [`CLAUDE.md`](../CLAUDE.md), item *
   `www`.
 - Conta: `cristians-projects-006bedc2`. Projeto: **`azconfort`**, ligado a este repositório (conferido pela API da
   Vercel em 02/12/2026). O nome `cuxoes` que aparece em docs antigas é do projeto anterior.
-- **Branch de produção: `claude/quirky-maxwell-xkyvq6`**, e não a base. O que está no ar é o deploy de 19/11/2026
-  (commit `7b32b80`). Os 11 PRs mesclados na base de 19 a 21/11 (#14, #15, #18 a #26) **não estão no ar**. Correção,
+- **Branch de produção: `claude/quirky-maxwell-xkyvq6`**, e não a base. O que está no ar é o código de 19/11/2026
+  (commit `7b32b80`). Em 02/12/2026 esse mesmo commit foi republicado, com o “ok” do Cristian, só para aplicar o PIN
+  novo do painel; o código não mudou. Os 11 PRs mesclados na base de 19 a 21/11 (#14, #15, #18 a #26) **não estão no ar**. Correção,
   decisão do Cristian: Vercel → `azconfort` → Settings → Git → **Production Branch → `claude/azconfort-loja-real`** e
   publicar o deploy mais recente da base. A prévia da base está pronta (build ok).
 - Rotas agendadas (cron): em [`vercel.json`](../vercel.json) — `/api/avisos` e `/api/trama/sincronizar`.
