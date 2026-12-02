@@ -55,17 +55,32 @@ const originalSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
 
 beforeEach(() => {
   process.env.NEXT_PUBLIC_SITE_URL = BASE;
+  // Trava de indexação aberta (issue #17) e catálogo do Supabase: sitemap completo.
+  vi.stubEnv("ALLOW_INDEXING", "true");
+  vi.stubEnv("CATALOG_SOURCE", "supabase");
   consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
   for (const fn of Object.values(catalog)) fn.mockReset();
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   consoleError.mockRestore();
   if (originalSiteUrl === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
   else process.env.NEXT_PUBLIC_SITE_URL = originalSiteUrl;
 });
 
 describe("sitemap (app/sitemap.ts)", () => {
+  it("com a trava de indexação fechada (issue #17): só início e páginas fixas, sem ler o catálogo", async () => {
+    vi.stubEnv("ALLOW_INDEXING", "");
+    catalog.getVisibleProducts.mockResolvedValue([makeProduct({ slug: "colchao-real" })]);
+    catalog.getCategoriesWithProducts.mockResolvedValue([{ ...makeCategory(), productCount: 1 }]);
+
+    const entries = await sitemap();
+
+    expect(entries).toEqual([{ url: `${BASE}/` }, ...STATIC_PAGES.map((url) => ({ url }))]);
+    expect(catalog.getVisibleProducts).not.toHaveBeenCalled();
+  });
+
   it("com catálogo ok: início, listagem, categorias com produto, produtos reais com fotos e páginas fixas", async () => {
     const real = makeProduct({
       slug: "colchao-real",

@@ -8,6 +8,7 @@ import { ProductSection, ProductSectionSkeleton } from "@/components/catalog/pro
 import { JsonLd } from "@/components/seo/json-ld";
 import { Paragraphs } from "@/components/ui/paragraphs";
 import { categoryDescription, categoryTitle, OPEN_GRAPH_BASE, shareableImage } from "@/lib/seo/metadata";
+import { pageRobots, productStructuredDataAllowed } from "@/lib/seo/robots";
 import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo/structured-data";
 
 export async function generateStaticParams() {
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: PageProps<"/categorias/[slug]
   await connection();
   const { slug } = await params;
   const [category, products] = await Promise.all([getCategoryBySlug(slug), getVisibleProducts()]);
-  if (!category) return { title: "Categoria não encontrada", robots: { index: false } };
+  if (!category) return { title: "Categoria não encontrada", robots: pageRobots(false) };
   const inCategory = products.filter((p) => p.category?.slug === slug);
   const title = categoryTitle(category);
   const description = categoryDescription(category, inCategory.length);
@@ -38,8 +39,8 @@ export async function generateMetadata({ params }: PageProps<"/categorias/[slug]
     title,
     description,
     alternates: { canonical: path },
-    // Categoria ainda sem produto: página vazia não deve ir para o Google.
-    ...(inCategory.length ? {} : { robots: { index: false, follow: true } }),
+    // Trava de indexação fechada (issue #17) ou categoria sem produto: fora do Google.
+    robots: pageRobots(inCategory.length > 0),
     openGraph: { ...OPEN_GRAPH_BASE, type: "website", title, description, url: path, ...(images ? { images } : {}) },
     twitter: {
       card: images ? "summary_large_image" : "summary",
@@ -68,7 +69,7 @@ async function Results({ params }: Pick<PageProps<"/categorias/[slug]">, "params
   if (!category) notFound();
   const inCategory = products.filter((p) => p.category?.slug === slug);
   const base = siteUrl();
-  const list = itemListJsonLd(inCategory, base, category.name);
+  const list = productStructuredDataAllowed() ? itemListJsonLd(inCategory, base, category.name) : null;
   return (
     <>
       {!isDemoMode() ? (

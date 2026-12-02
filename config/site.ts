@@ -105,3 +105,29 @@ export function catalogSource(): CatalogSource {
 export function isDemoMode(): boolean {
   return catalogSource() === "demo";
 }
+
+/**
+ * Trava de indexação (issue #17): a loja fica fora do Google até o ok do
+ * Cristian para o lançamento. Só abre com `ALLOW_INDEXING=true` (qualquer outro
+ * valor, ou a variável ausente, mantém fechada). Lida no servidor e no build
+ * (o cabeçalho `X-Robots-Tag` sai do `next.config.ts`): trocar o valor na
+ * Vercel só vale depois de um novo deploy.
+ *
+ * Com a trava fechada:
+ * - `noindex, nofollow` no meta robots de todas as páginas e no cabeçalho
+ *   `X-Robots-Tag` de todas as respostas;
+ * - robots.txt continua liberando a loja (sem `Disallow: /`), senão o Google
+ *   não lê o noindex, e não anuncia o sitemap;
+ * - sitemap só com o início e as páginas fixas;
+ * - nenhum JSON-LD de produto (Product/Offer) nem de lista (ItemList).
+ *
+ * Antes de abrir: tirar os produtos de demonstração do ar.
+ */
+export function indexingEnvAllowed(): boolean {
+  return process.env.ALLOW_INDEXING?.trim().toLowerCase() === "true";
+}
+
+/** O Google pode indexar a loja? Nunca no modo demonstração (dados fictícios). */
+export function indexingAllowed(): boolean {
+  return indexingEnvAllowed() && !isDemoMode();
+}

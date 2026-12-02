@@ -59,6 +59,7 @@ Copie [`.env.example`](.env.example) para `.env.local`.
 | `NEXT_PUBLIC_SITE_URL` | sim | URL canônica (SEO, sitemap, Open Graph). Obrigatória em produção: sem ela o build falha (só a prévia da Vercel usa o próprio endereço) |
 | `NEXT_PUBLIC_BRAND_NAME` | sim | Nome da marca (padrão: AzConfort) |
 | `CATALOG_SOURCE` | não | `demo` ou `supabase`. Vazio: Supabase se configurado, senão demonstração (em produção, com aviso no log; na produção da Vercel, o build falha) |
+| `ALLOW_INDEXING` | não | Trava de indexação: só `true` libera a loja para o Google. Vazio = `noindex` em tudo (meta e cabeçalho `X-Robots-Tag`), sitemap mínimo e sem JSON-LD de produto. Lida no build: mudar exige novo deploy. Ligar só no lançamento, sem produtos de demonstração |
 | `NEXT_PUBLIC_SUPABASE_URL` | sim | URL do projeto Supabase |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | sim | Chave pública (anon/publishable). Segura por causa do RLS |
 | `SUPABASE_SERVICE_ROLE_KEY` | **não** | `npm run admin:create` na sua máquina e a **IA na nuvem** (estúdio de fotos e 3D). Na Vercel, só como variável **Sensitive** do servidor; nunca com prefixo `NEXT_PUBLIC_` |

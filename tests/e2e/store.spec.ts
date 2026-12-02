@@ -540,6 +540,13 @@ test.describe("SEO e segurança em modo demonstração", () => {
     await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(0);
   });
 
+  test("trava de indexação (issue #17): sem ALLOW_INDEXING, X-Robots-Tag noindex em todas as respostas", async ({ request }) => {
+    for (const path of ["/", "/produtos", "/produtos/poltrona-azul", "/atendimento", "/sitemap.xml"]) {
+      const res = await request.get(path);
+      expect(res.headers()["x-robots-tag"], path).toMatch(/noindex/);
+    }
+  });
+
   test("cabeçalhos de segurança", async ({ request }) => {
     const res = await request.get("/");
     const h = res.headers();
