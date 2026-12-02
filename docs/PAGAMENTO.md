@@ -1,32 +1,62 @@
-# Pagamento: Pix, cartão e boleto (banco Blue)
+# Pagamento online (plugável)
 
-**Estado (19/11/2026):** o cliente já escolhe **Pix, cartão ou boleto** no fechamento do pedido (`/finalizar`) e a
-escolha fica gravada no pedido (painel → Pedidos). **Nada é cobrado online ainda:** o banco escolhido, o **Blue**
-(Rio de Janeiro), está em negociação e a API dele não foi entregue. Até lá, a loja envia a cobrança pela forma escolhida
-e marca **Confirmar pagamento** no painel.
+**Hoje:** o cliente escolhe Pix, cartão ou boleto no `/finalizar` e a loja envia a cobrança e confirma o pagamento pelo
+painel (modo **manual**). O código já está pronto para cobrar online assim que o provedor for escolhido: trocar de
+provedor é trocar variáveis na Vercel, sem mexer no site.
 
-## O que já está pronto (engatilhado)
+## Como funciona
 
-| Peça | Onde | O que faz |
+1. O cliente fecha o pedido no site (o valor é calculado no banco).
+2. Na página do pedido aparece **Pagar agora**: o servidor cria a cobrança no provedor com o valor do banco (nunca o do
+   navegador) e manda o cliente para a página segura do provedor (Pix, cartão ou boleto). Dados do cartão nunca passam
+   pelo nosso servidor.
+3. O provedor avisa o resultado em `/api/pagamentos/aviso?provedor=...`. O servidor confere a assinatura, consulta a
+   situação na API do provedor e grava pela função `public.confirm_order_payment`, que confere o valor e passa o pedido
+   de **recebido** para **pago** uma vez só (aviso repetido não muda nada). O retorno do navegador nunca confirma.
+4. Pedido pago segue o fluxo normal: avisos ao cliente e envio ao Trama.
+
+## Provedores
+
+| `PAYMENT_PROVIDER` | Situação | Variáveis (só no servidor, nunca `NEXT_PUBLIC_`) |
 | --- | --- | --- |
-| Escolha da forma de pagamento | `components/checkout/checkout-view.tsx`, `lib/validation/checkout.ts` | Pix, cartão ou boleto; obrigatório |
-| Gravação no pedido | `supabase/migrations/20261119000100_frete_e_pagamento_no_checkout.sql` | `payment_method` do pedido, conferido no banco |
-| Contrato do provedor | `lib/payments/index.ts` | O que o Blue precisa oferecer: criar cobrança (Pix copia e cola, boleto, cartão tokenizado) e aviso assinado |
-| Aviso de pagamento (webhook) | `app/api/pagamentos/aviso/route.ts` | **Fechado** (responde 503) até o provedor existir |
+| vazio ou `manual` | Padrão. Sem cobrança online | nenhuma |
+| `simulado` | Pronto. Página de teste com Aprovar/Recusar. **Nunca liga na produção** | `SUPABASE_SERVICE_ROLE_KEY` |
+| `mercadopago` | Pronto (Checkout Pro). Conferir com credenciais de teste antes de ligar | `SUPABASE_SERVICE_ROLE_KEY`, `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET` |
+| `blue` | Falta a documentação da API do banco | `PAYMENT_BLUE_API_KEY`, `PAYMENT_WEBHOOK_SECRET` (e `PAYMENT_BLUE_API_URL`, se o banco pedir) |
 
-## Para ligar o Blue (quando a documentação da API chegar)
+Tudo depende da migração `supabase/migrations/20261202000200_pagamento_online.sql` aplicada no Supabase (tabela de
+cobranças e a função de confirmação). Sem ela, deixe `PAYMENT_PROVIDER` vazio.
 
-1. Implementar `PaymentProvider` em `lib/payments/blue.ts` com as chamadas **reais** da API (nada inventado).
-2. Na Vercel, só no servidor (nunca `NEXT_PUBLIC_`): `PAYMENT_PROVIDER=blue`, as chaves do banco (`PAYMENT_BLUE_*`) e
-   `PAYMENT_WEBHOOK_SECRET`.
-3. O pedido só vira **Pago** pelo aviso **assinado** do banco, com proteção contra aviso repetido. O retorno do
-   navegador nunca confirma pagamento.
-4. Dados de cartão nunca passam pelo nosso servidor: usar a tokenização/página segura do banco.
-5. Testar: pagamento aprovado, recusado, expirado (Pix e boleto), estorno e banco fora do ar.
+### Mercado Pago (passo a passo)
 
-## Perguntas para o Blue
+1. Entre em mercadopago.com.br/developers com a conta da loja (CNPJ) → **Suas integrações** → **Criar aplicação**
+   (produto: Checkout Pro).
+2. **Credenciais de produção** → copie o **Access Token** (`APP_USR-...`). Para testar antes, use o de teste (`TEST-...`).
+3. **Webhooks** → URL `https://www.azconfort.com.br/api/pagamentos/aviso?provedor=mercadopago`, evento **Pagamentos**
+   → salve e copie a **assinatura secreta**.
+4. Na Vercel (Settings → Environment Variables, marcadas como **Sensitive**): `PAYMENT_PROVIDER=mercadopago`,
+   `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET` e `SUPABASE_SERVICE_ROLE_KEY` (já existe em produção).
+5. Novo deploy. Faça um pedido de valor baixo, pague e confira no painel que ele passou para **Pagamento confirmado**.
 
-- Tem API de cobrança para Pix (QR dinâmico), boleto registrado e cartão de crédito (com parcelamento)?
-- Como é a tokenização do cartão (SDK no navegador ou página do banco)?
+### Outro provedor (Blue, Asaas, Pagar.me...)
+
+Um arquivo em `lib/payments/` com duas funções, como `lib/payments/mercadopago.ts`:
+
+- `createCharge`: cria a cobrança no provedor com o valor e a nossa referência e devolve o link da página de pagamento;
+- `parseWebhook`: confere a assinatura do aviso, consulta a situação na API e devolve `pago`, `falhou`, `estornado`...
+
+Depois, registrar o nome em `lib/payments/config.ts` (variáveis obrigatórias) e em `lib/payments/index.ts`. Nada mais
+no site muda. Testes com o provedor simulado por `fetch` falso, como em `tests/unit/pagamento.test.ts`.
+
+## Testar na prévia, sem dinheiro
+
+1. Migração aplicada no banco da prévia.
+2. Na Vercel, ambiente **Preview**: `PAYMENT_PROVIDER=simulado` e `SUPABASE_SERVICE_ROLE_KEY`.
+3. Faça um pedido → **Pagar agora** → página "Pagamento de TESTE" → **Aprovar** → o pedido vira pago.
+
+## Perguntas para o banco (Blue ou outro)
+
+- Tem página de pagamento hospedada (link) com Pix, boleto e cartão parcelado?
 - Envia aviso de pagamento (webhook)? Como é a assinatura?
-- Tem ambiente de testes (sandbox)? Quais são as tarifas por Pix, boleto e cartão?
+- Dá para consultar a situação de uma cobrança pela API?
+- Tem ambiente de testes (sandbox)? Quais as tarifas por Pix, boleto e cartão?
