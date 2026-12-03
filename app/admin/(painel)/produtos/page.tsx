@@ -46,7 +46,14 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
       <PageHeader
         title="Produtos"
         subtitle={`${all.length} produto(s) no catálogo`}
-        actions={<ButtonLink href="/admin/produtos/novo">Novo produto</ButtonLink>}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink href="/admin/produtos/importar" variant="secondary">
+              Importar planilha
+            </ButtonLink>
+            <ButtonLink href="/admin/produtos/novo">Novo produto</ButtonLink>
+          </div>
+        }
       />
 
       <div className="mb-4 space-y-3">

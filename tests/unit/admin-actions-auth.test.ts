@@ -68,6 +68,7 @@ const media = await import("@/lib/admin/actions/media");
 const categories = await import("@/lib/admin/actions/categories");
 const colors = await import("@/lib/admin/actions/colors");
 const packaging = await import("@/lib/admin/actions/packaging");
+const importer = await import("@/lib/admin/actions/import");
 
 function as(role: Role, logged = true) {
   state.user = logged ? { id: "00000000-0000-4000-8000-0000000000aa", email: "x@y.z" } : null;
@@ -111,6 +112,8 @@ describe("sem sessão ou fora da equipe", () => {
       await colors.discardColorJobAction(MEDIA),
       // Caixas da embalagem (frete por transportadora).
       await packaging.saveProductPackagingAction(PRODUCT, { product: [{ weightKg: 1, lengthCm: 1, widthCm: 1, heightCm: 1 }], variants: [] }),
+      // Importação do catálogo por planilha.
+      await importer.importProductsAction("nome;categoria\nPoltrona;cadeiras\n"),
     ];
     for (const r of results) expect(r.ok).toBe(false);
     expect(writes()).toEqual([]);
