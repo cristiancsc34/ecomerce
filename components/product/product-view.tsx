@@ -4,6 +4,7 @@ import { arFiles, hasConfirmedSpecs, model3d, primaryImage } from "@/lib/catalog
 import { colorOptions, colorVariants, galleryFor } from "@/lib/catalog/variants";
 import type { Product } from "@/lib/catalog/types";
 import { breadcrumbJsonLd, productJsonLd } from "@/lib/seo/structured-data";
+import { productStructuredDataAllowed } from "@/lib/seo/robots";
 import { JsonLd } from "@/components/seo/json-ld";
 import { Badge } from "@/components/ui/badge";
 import { FaqList } from "@/components/ui/faq-list";
@@ -41,7 +42,8 @@ export function ProductView({ product, preview = false }: { product: Product; pr
   // Com cores, a primeira (a das fotos do produto) já vem escolhida; com uma variação só, ela.
   const initialVariantId = firstColor?.id ?? (product.variants.length === 1 ? product.variants[0].id : null);
   const base = siteUrl();
-  const productLd = preview ? null : productJsonLd(product, base);
+  // Sem JSON-LD de produto com a trava de indexação fechada (issue #17).
+  const productLd = preview || !productStructuredDataAllowed() ? null : productJsonLd(product, base);
   const panelProduct = {
     id: product.id,
     name: product.name,

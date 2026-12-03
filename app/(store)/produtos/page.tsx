@@ -7,6 +7,7 @@ import { JsonLd } from "@/components/seo/json-ld";
 import { brand } from "@/config/brand";
 import { isDemoMode, siteUrl } from "@/config/site";
 import { OPEN_GRAPH_BASE } from "@/lib/seo/metadata";
+import { pageRobots, productStructuredDataAllowed } from "@/lib/seo/robots";
 import { itemListJsonLd } from "@/lib/seo/structured-data";
 
 const TITLE = "Todos os produtos";
@@ -19,8 +20,8 @@ export async function generateMetadata(): Promise<Metadata> {
     title: TITLE,
     description: DESCRIPTION,
     alternates: { canonical: "/produtos" },
-    // Catálogo ainda vazio: nada para o Google indexar.
-    ...(products.length ? {} : { robots: { index: false, follow: true } }),
+    // Trava de indexação fechada (issue #17) ou catálogo ainda vazio: fora do Google.
+    robots: pageRobots(products.length > 0),
     openGraph: { ...OPEN_GRAPH_BASE, type: "website", title: TITLE, description: DESCRIPTION, url: "/produtos" },
   };
 }
@@ -39,7 +40,7 @@ async function Results() {
   // Lista montada a cada visita (os dados vêm do cache): publicar/despublicar aparece na hora.
   await connection();
   const products = await getVisibleProducts();
-  const list = isDemoMode() ? null : itemListJsonLd(products, siteUrl(), TITLE);
+  const list = isDemoMode() || !productStructuredDataAllowed() ? null : itemListJsonLd(products, siteUrl(), TITLE);
   return (
     <>
       {list ? <JsonLd data={list} /> : null}

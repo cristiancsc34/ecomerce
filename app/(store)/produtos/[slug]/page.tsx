@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { model3d } from "@/lib/catalog/product-helpers";
 import { OPEN_GRAPH_BASE, productDescription, productTitle, shareableImage } from "@/lib/seo/metadata";
 import { getVisibleProductBySlug, getVisibleProducts } from "@/lib/catalog/queries";
+import { pageRobots } from "@/lib/seo/robots";
 import { ProductView } from "@/components/product/product-view";
 import { Skeleton } from "@/components/ui/misc";
 
@@ -24,7 +25,7 @@ export async function generateMetadata({ params }: PageProps<"/produtos/[slug]">
   await connection();
   const { slug } = await params;
   const product = await getVisibleProductBySlug(slug);
-  if (!product) return { title: "Produto não encontrado", robots: { index: false } };
+  if (!product) return { title: "Produto não encontrado", robots: pageRobots(false) };
 
   const title = productTitle(product);
   const description = productDescription(product, Boolean(model3d(product)));
@@ -34,10 +35,13 @@ export async function generateMetadata({ params }: PageProps<"/produtos/[slug]">
     : undefined;
   const path = `/produtos/${product.slug}`;
 
+  const robots = pageRobots();
   return {
     title,
     description,
     alternates: { canonical: path },
+    // Trava de indexação fechada (issue #17): noindex, nofollow.
+    ...(robots ? { robots } : {}),
     openGraph: {
       ...OPEN_GRAPH_BASE,
       type: "website",
