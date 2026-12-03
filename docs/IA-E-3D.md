@@ -1,8 +1,10 @@
 # IA (imagens e descrições) e 3D
 
-Estado: **3D com carregamento sob demanda implementado** (prova de conceito com modelo ilustrativo). **IA não
-implementada** — a spec pede para não simular integrações sem provedor e credenciais. Este documento descreve como
-encaixar quando o provedor for escolhido.
+Estado: **3D com carregamento sob demanda e realidade aumentada implementados** (seção abaixo). A IA de imagens,
+textos e 3D já roda no **estúdio do painel** ([`ESTUDIO-IA.md`](ESTUDIO-IA.md); tabela `ai_jobs` da migração
+`20261028000100_ai_studio.sql`). As seções “Pipeline de imagens com IA” e “Descrições com IA” no fim são o plano
+original, de antes do estúdio, mantido como referência das regras (a tabela `ai_jobs` criada tem colunas diferentes das
+sugeridas lá).
 
 > **Próxima fase pedida pelo dono do projeto** (foto suja → foto limpa → 3D → legenda com IA, dentro do painel, e o vídeo
 > passo a passo): plano, provedores e o que falta em [`PROXIMA-FASE-IA-3D.md`](PROXIMA-FASE-IA-3D.md). **Só começa quando ele
@@ -92,11 +94,12 @@ encaixar quando o provedor for escolhido.
   existe no servidor de produção, então o GPT pode rodar lá: a rota temporária `POST /api/interno/cores-exemplo`
   (`lib/ai/cores-exemplo.ts`) gera a foto da Poltrona Azul numa das 4 cores de exemplo e devolve a imagem; o script
   usa `CORES_GPT_URL` e `CORES_GPT_SENHA` no lugar da chave. A rota só aceita a senha (no código vai só o SHA-256),
-  não aceita outra foto, cor ou instrução e fecha sozinha em 08/11/2026. `CORES_GPT_URL` tem de ser o domínio de
-  produção (`https://cuxoes.vercel.app/api/interno/cores-exemplo`): prévias e a URL gerada de cada deploy ficam atrás
-  da proteção da Vercel e não têm a chave. O script confere a rota antes (sem custo) e para se a senha, a publicação
-  ou a chave estiverem faltando. As fotos que o GPT devolve ficam em `ai/cache/cores-gpt` (fora do git): rodar de
-  novo só paga o que faltou; `--refazer=vermelho` pede de novo uma cor. **Fotos de exemplo atuais (04/11/2026):**
+  não aceita outra foto, cor ou instrução e fechou sozinha em 08/11/2026 (`CORES_EXEMPLO_ABERTA_ATE`). Enquanto esteve
+  aberta, `CORES_GPT_URL` tinha de apontar para o domínio de produção da época — o endereço antigo da Vercel, de antes
+  da marca AzConfort (19/11/2026), que é o exemplo ainda escrito no cabeçalho de `scripts/gerar-variantes-exemplo.mjs`:
+  prévias e a URL gerada de cada deploy ficam atrás da proteção da Vercel e não têm a chave. O script confere a rota
+  antes (sem custo) e para se a senha, a publicação ou a chave estiverem faltando. As fotos que o GPT devolve ficam
+  em `ai/cache/cores-gpt` (fora do git): rodar de novo só paga o que faltou; `--refazer=vermelho` pede de novo uma cor. **Fotos de exemplo atuais (04/11/2026):**
   geradas pelo GPT do site e usadas como o GPT entregou (`--fotos-do-gpt`), por escolha do Cristian depois de
   comparar com a versão repintada. As 4 cores passaram no alinhamento e na cor (ΔE 5–6,5), e as 16 fotos foram
   conferidas uma a uma com as originais: mesma forma, madeira, ripas, parafusos, sapatas, fundo e sombra, nada
@@ -109,7 +112,7 @@ encaixar quando o provedor for escolhido.
   há nenhum, então ela fica escondida. O evento só é guardado quando houver um provedor de analytics ligado em
   `lib/analytics.ts` (hoje vai para `window.dataLayer`, que não existe, e para o evento do navegador). Nenhum arquivo
   com escala aproximada é oferecido. Com o tamanho real conferido, aparece a
-  seção recolhida com o download do `.glb` e do `.usdz` (nome legível, `cuxoes-<produto>.glb`; no Storage, via
+  seção recolhida com o download do `.glb` e do `.usdz` (nome legível, `azconfort-<produto>.glb`; no Storage, via
   `?download=`) e a ficha técnica só com dados do catálogo. O texto diz o que cada programa abre, conferido nas
   documentações: `.glb` no Blender, no SketchUp para computador 2024+ (Pro/Studio), Lumion, D5, Twinmotion e Rhino;
   o Revit e o Promob não abrem `.glb`. No Brasil o padrão das marcas é o bloco `.skp` (SketchUp) e o `.dwg`; um `.obj`
@@ -161,5 +164,6 @@ detalhes invisíveis. Rate limit por usuário e alerta de gasto.
 - Validação automática da resposta: recusar números/termos que não estejam na entrada (ex.: “D33”, “anos”, “ortopédico”).
 - O resultado aparece como **sugestão** ao lado do formulário; cada campo só entra no produto se a pessoa aceitar e
   salvar. Nada é publicado automaticamente.
-- Variáveis reservadas: `IMAGE_AI_PROVIDER`, `IMAGE_AI_API_KEY`, `THREE_D_MODEL_PROVIDER`, `THREE_D_MODEL_API_KEY`
-  (somente servidor).
+- Chaves que o estúdio usa de verdade (somente servidor): `OPENAI_API_KEY`, `TRIPO_API_KEY` e, opcional, `FAL_KEY`
+  ([`ESTUDIO-IA.md`](ESTUDIO-IA.md)). `IMAGE_AI_*` não existe no código; `THREE_D_MODEL_*` só aparece reservada no
+  `.env.example`.

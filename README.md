@@ -1,7 +1,8 @@
 # AzConfort — loja de móveis (azconfort.com.br)
 
-Loja online responsiva de móveis (sofás, mesas, poltronas e cadeiras), com painel administrativo seguro e base pronta para
-pagamento, frete, IA de imagens e visualização 3D (sem fingir que essas integrações já existem).
+Loja online responsiva de móveis (sofás, mesas, poltronas e cadeiras), com painel administrativo seguro, frete por CEP,
+estúdio de fotos e 3D com IA e visualização 3D. O pagamento online ainda espera a API do banco Blue
+([`docs/PAGAMENTO.md`](docs/PAGAMENTO.md)).
 
 <!-- kit:remover -->
 A especificação original está em [`SPEC-MVP-CUXOES.md`](SPEC-MVP-CUXOES.md) (a loja nasceu como “Cuxões”; desde
@@ -15,19 +16,23 @@ A especificação original está em [`SPEC-MVP-CUXOES.md`](SPEC-MVP-CUXOES.md) (
 | Vitrine estilo marketplace (abre direto na grade de produtos, busca, produto com barra de compra e 3D, categorias, sacola, atendimento, políticas) | ✅ Pronta |
 | Painel administrativo (login, produtos, variações, mídia, status, pré-visualização, categorias, auditoria) | ✅ Pronto (exige Supabase) |
 | Banco (Postgres/Supabase) com RLS, Storage, regras de publicação e auditoria | ✅ Migração versionada e testada |
-| Modo demonstração (sem banco) com 3 produtos ilustrativos | ✅ Identificado em toda a loja, `noindex` |
+| Modo demonstração (sem banco) com os 2 produtos reais exportados do estúdio, sem preço | ✅ Identificado em toda a loja (“Versão de demonstração” no rodapé), `noindex` |
 | Visualizador 3D sob demanda (GLB) e realidade aumentada (“Ver no seu ambiente”, câmera do celular) | ✅ Pronto e testado com a Poltrona Azul ([`docs/IA-E-3D.md`](docs/IA-E-3D.md)) |
 | Assistente de vendas (chat “Ajuda”) | ✅ Claude Haiku, só com dados do catálogo, com trava contra preço/medida/prazo inventados — liga com `ANTHROPIC_API_KEY` ([`docs/ASSISTENTE.md`](docs/ASSISTENTE.md)) |
-| Avisos de pedido (WhatsApp e e-mail) | 🧱 Estrutura pronta e testada (mensagens, fila idempotente, novas tentativas); falta checkout e provedor ([`docs/NOTIFICACOES.md`](docs/NOTIFICACOES.md)) |
+| Pedido pelo site (`/finalizar`) | ✅ Entrega, frete e forma de pagamento; o pedido entra como “recebido” e a loja confirma o pagamento no painel. Só com o catálogo do Supabase (em demonstração, o cliente fala com o atendimento) — [`docs/FLUXO-DE-COMPRA.md`](docs/FLUXO-DE-COMPRA.md) |
+| Avisos de pedido (WhatsApp e e-mail) | ✅ A cada etapa do pedido, por e-mail (Resend) e WhatsApp (API oficial da Meta), com fila idempotente e novas tentativas. Só enviam com as chaves configuradas no servidor e o canal ligado pelo dono no painel (Entrega e avisos) — [`docs/FRETE-E-AVISOS.md`](docs/FRETE-E-AVISOS.md); opções de provedor em [`docs/NOTIFICACOES.md`](docs/NOTIFICACOES.md) |
 | Pedidos e entregas (pós-compra) | ✅ Painel **Pedidos**: venda fechada no atendimento vira pedido, com etapas (pago, preparação, enviado/agendado, saiu para entrega, entregue, troca), aviso ao cliente no WhatsApp com um toque e página **Acompanhar pedido** para o cliente — [`docs/LOGISTICA.md`](docs/LOGISTICA.md) |
 | Fábrica e logística (Trama) | ✅ Pedido confirmado vai sozinho para o Trama, que reserva do estoque (expedição) ou abre a ordem de produção (fábrica); cada etapa (produção, entrega agendada, saiu, entregue, cancelado) volta por webhook para a página do cliente. Liga com `TRAMA_API_URL` e `TRAMA_API_KEY` — [`docs/INTEGRACAO-TRAMA.md`](docs/INTEGRACAO-TRAMA.md) |
 | Frete por CEP na sacola e no checkout | ✅ Formas de entrega cadastradas no painel (Entrega e avisos); o valor entra no pedido, conferido no banco. CEP sem forma cadastrada = “a combinar” |
 | Pagamento (Pix, cartão, boleto) | 🧱 O cliente escolhe a forma e ela fica no pedido; a cobrança online espera a API do banco Blue ([`docs/PAGAMENTO.md`](docs/PAGAMENTO.md)) |
 | Estúdio de fotos e 3D no painel | ✅ Tudo na nuvem (Vercel), sem computador ligado — [`docs/ESTUDIO-IA.md`](docs/ESTUDIO-IA.md). Fotos do celular com limpeza de fundo pelo ChatGPT (~20 s), 4 fotos de catálogo recriadas por IA (~45 s, com conferência humana), nome e descrição lidos das fotos uma vez e guardados (“Aprimorar descrição”), 3D pela API do Tripo. |
 
-**Nada aqui é dado comercial real.** Os produtos “Nuvem Essencial”, “Brisa Premium” e “Sereno Híbrido” são
-placeholders: preço, firmeza e altura são ilustrativos, materiais/garantia/cuidados estão vazios de propósito e o banco
-impede que sejam publicados.
+**Produtos de demonstração.** No modo demonstração, a vitrine mostra só os dois produtos reais cadastrados pelo
+estúdio, Poltrona Azul Estrutura Clara e Cadeira Cinza Trama ([`lib/catalog/demo-data.ts`](lib/catalog/demo-data.ts)),
+sem preço, medidas nem materiais (ainda não confirmados); continuam marcados como demonstração e não podem ser pedidos.
+Os produtos “Nuvem Essencial”, “Brisa Premium” e “Sereno Híbrido” existem só em [`supabase/seed.sql`](supabase/seed.sql):
+são placeholders da primeira versão (preço, firmeza e altura ilustrativos; materiais/garantia/cuidados vazios de
+propósito), ficam em rascunho e o banco impede que sejam publicados.
 
 ## Stack
 
@@ -47,8 +52,9 @@ npm ci
 npm run dev
 ```
 
-Abra <http://localhost:3000>. Sem Supabase configurado, a loja roda em **modo demonstração**: aviso no topo, produtos
-ilustrativos e nada indexável. O painel (`/admin`) mostra como conectar o banco.
+Abra <http://localhost:3000>. Sem Supabase configurado, a loja roda em **modo demonstração**: “Versão de
+demonstração” no rodapé, os dois produtos de demonstração (sem preço, não podem ser pedidos) e nada indexável. O painel
+(`/admin`) mostra como conectar o banco.
 
 ## Variáveis de ambiente
 
@@ -67,7 +73,13 @@ Copie [`.env.example`](.env.example) para `.env.local`.
 | `AI_CLOUD` | não | `0` desliga a IA na nuvem (para usar só o processador local). Vazio: ligada quando as chaves existem |
 | `ADMIN_PIN`, `ADMIN_PIN_EMAIL`, `ADMIN_PIN_PASSWORD` | **não** | Entrada no painel por PIN (veja [`docs/PAINEL.md`](docs/PAINEL.md)). Vazio = só e-mail e senha |
 | `TRAMA_API_URL`, `TRAMA_API_KEY`, `TRAMA_WEBHOOK_SEGREDO` | **não** | Fábrica e logística: envia os pedidos confirmados ao Trama e recebe as etapas ([`docs/INTEGRACAO-TRAMA.md`](docs/INTEGRACAO-TRAMA.md)) |
-| `IMAGE_AI_*`, `THREE_D_MODEL_*`, `PAYMENT_*`, `EMAIL_*` | não | Reservadas para integrações futuras. Não configure ainda |
+| `ANTHROPIC_API_KEY`, `ASSISTANT_MODEL`, `ASSISTANT_ENABLED` | **não** | Assistente de vendas (botão “Ajuda”): a chave liga; modelo e desligamento são opcionais ([`docs/ASSISTENTE.md`](docs/ASSISTENTE.md)) |
+| `RESEND_API_KEY`, `EMAIL_FROM` | **não** | Avisos de pedido por e-mail (Resend) ([`docs/FRETE-E-AVISOS.md`](docs/FRETE-E-AVISOS.md)) |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_API_VERSION` | **não** | Avisos de pedido pelo WhatsApp (API oficial da Meta) ([`docs/FRETE-E-AVISOS.md`](docs/FRETE-E-AVISOS.md)) |
+| `CRON_SECRET` | **não** | Protege as rotas agendadas `/api/avisos` e `/api/trama/sincronizar` ([`vercel.json`](vercel.json)) |
+| `MELHOR_ENVIO_TOKEN`, `MELHOR_ENVIO_CONTATO`, `FRETE_CEP_ORIGEM`, `MELHOR_ENVIO_AMBIENTE`, `MELHOR_ENVIO_SERVICOS` | **não** | Frete por transportadora (Melhor Envio), desligado sem token. Não estão no `.env.example`: o que pôr em cada uma está em [`docs/FRETE-TRANSPORTADORAS.md`](docs/FRETE-TRANSPORTADORAS.md) |
+| `PAYMENT_PROVIDER`, `PAYMENT_WEBHOOK_SECRET` | **não** | Pagamento online pelo banco Blue: o código já lê, mas a cobrança só liga quando a integração existir. Não configure ainda ([`docs/PAGAMENTO.md`](docs/PAGAMENTO.md)) |
+| `THREE_D_MODEL_*`, `PAYMENT_SECRET_KEY`, `EMAIL_PROVIDER`, `EMAIL_API_KEY` | não | Só reservadas no `.env.example` para integrações futuras; o código não lê. Não configure |
 
 `NEXT_PUBLIC_*` vai para o navegador: nunca coloque segredos com esse prefixo. Se um segredo vazar para o Git,
 revogue/rotacione a chave — apagar o commit não basta.
@@ -142,7 +154,7 @@ e o briefing que o lojista preenche. `npm run config:verificar` confere se cada 
 | `npm run check` | lint + typecheck + testes |
 | `npm run db:start` / `db:reset` / `db:stop` | Supabase local |
 | `npm run admin:create -- email [admin\|editor]` | Cria/atualiza conta da equipe |
-| `npm run demo:assets` | Regera as ilustrações e o modelo 3D de demonstração |
+| `npm run demo:assets` | Gera em `public/demo/` as ilustrações (SVG) e o modelo 3D ilustrativo (`sereno-hibrido.glb`) dos produtos placeholder de [`supabase/seed.sql`](supabase/seed.sql); não mexe nas fotos nem no 3D dos 2 produtos do modo demonstração |
 | `npm run config:verificar` | Confere as chaves do `.env.local` (só leituras, sem gastar créditos) |
 | `npm run kit:montar` | Gera o `.zip` do kit para outra loja (ver acima) |
 
@@ -151,15 +163,17 @@ Na primeira vez em uma máquina nova, rode `npx playwright install chromium` ant
 ## Deploy (Vercel)
 
 <!-- kit:remover -->
-**No ar (modo demonstração):** https://cuxoes.vercel.app — projeto `cuxoes` na Vercel, ligado a este repositório;
-cada push na branch de produção (`claude/quirky-maxwell-xkyvq6`) publica sozinho. Sem Supabase, mostra só os dois
-produtos reais cadastrados pelo estúdio (Poltrona Azul com 3D e Cadeira Cinza Trama), com fotos de catálogo aprovadas e
-"Preço em breve" até o preço ser confirmado.
+**No ar:** https://www.azconfort.com.br — projeto `azconfort` na Vercel (conta `cristians-projects-006bedc2`), onde
+estão os domínios `www.azconfort.com.br` e `azconfort.com.br` e as prévias dos PRs deste repositório. Qual branch
+publica a produção sozinha a cada push: **a confirmar com o Cristian**. A vitrine no ar não está em modo
+demonstração: esse modo põe `noindex` em todas as páginas e “Versão de demonstração” no rodapé, e a loja no ar não tem
+nenhum dos dois (conferido em 29/11/2026).
 
-**Painel online:** https://cuxoes.vercel.app/admin (PIN), ligado ao projeto Supabase `cuxoes` (`pcrxojzztizrpjwxwvhz`)
-da conta do Cristian, com as migrações aplicadas, cadastro público desligado e os dois produtos copiados como rascunho.
-A vitrine continua com `CATALOG_SOURCE=demo` até os produtos terem preço e serem publicados; depois, troque para
-`supabase` na Vercel e faça um novo deploy.
+**Painel online:** https://www.azconfort.com.br/admin (PIN), ligado ao projeto Supabase `cuxoes`
+(`pcrxojzztizrpjwxwvhz`) da conta do Cristian, com cadastro público desligado. Antes de aplicar uma migração nova lá,
+confira no documento dela se já foi aplicada e peça o ok do Cristian (ex.:
+[`docs/FRETE-TRANSPORTADORAS.md`](docs/FRETE-TRANSPORTADORAS.md) registra a `20261119000300_frete_transportadoras.sql`
+como não aplicada).
 <!-- /kit:remover -->
 
 1. Importe o repositório na Vercel (framework Next.js detectado automaticamente).
@@ -195,14 +209,23 @@ docs/                 segurança, decisões, referências de UX, IA e 3D
 
 ## Documentação
 
+- [Fluxo de compra: do produto à entrega (e depois)](docs/FLUXO-DE-COMPRA.md)
+- [Logística pós-compra: do pedido à entrega](docs/LOGISTICA.md)
 - [Fábrica e logística: integração com o Trama](docs/INTEGRACAO-TRAMA.md)
 - [Frete por região e avisos automáticos (WhatsApp e e-mail)](docs/FRETE-E-AVISOS.md)
+- [Frete com transportadoras (Melhor Envio), cotado pelo CEP](docs/FRETE-TRANSPORTADORAS.md)
+- [Pagamento: Pix, cartão e boleto (banco Blue)](docs/PAGAMENTO.md)
+- [SEO: como colocar a loja no Google](docs/SEO.md)
 - [Painel da loja: acesso por PIN, telas e cadastro](docs/PAINEL.md)
 - [Checklist de segurança](docs/SEGURANCA.md)
 - [Decisões, integrações pendentes e limitações conhecidas](docs/DECISOES.md)
 - [Referências de UX pesquisadas](docs/REFERENCIAS-UX.md)
 - [Estúdio de fotos e 3D: instalar e rodar o processador de IA](docs/ESTUDIO-IA.md)
+- [Cores no Estúdio: outra cor do produto pelo GPT](docs/CORES-NO-ESTUDIO.md)
 - [Assistente de vendas com IA (Claude Haiku)](docs/ASSISTENTE.md)
 - [Avisos de pedido por WhatsApp e e-mail: estrutura e opções de provedor](docs/NOTIFICACOES.md)
 - [Plano de IA (imagens/descrições) e 3D](docs/IA-E-3D.md)
 - [Próxima fase: foto suja → foto limpa → 3D → legenda no painel](docs/PROXIMA-FASE-IA-3D.md)
+- [Experiência do cliente: auditoria e prioridades (03/11/2026)](docs/EXPERIENCIA-DO-CLIENTE.md)
+- [Melhoria contínua: checkout e pós-compra](docs/MELHORIA-CONTINUA.md)
+- [Programa de indicação para arquitetos e designers (proposta, não implementado)](docs/PROGRAMA-INDICACAO.md)

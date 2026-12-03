@@ -3,9 +3,12 @@
 Padrões observados em lojas de colchões, usados como **inspiração** — sem copiar identidade, textos, imagens ou
 código. [V] = verificado na página; [I] = inferência. Páginas mudam com frequência.
 
+> Pesquisa da primeira versão da loja, quando ela vendia colchões. As páginas `/comparar` e `/guia` citadas abaixo
+> saíram com a vitrine estilo marketplace e não existem mais no código.
+
 ## O que aplicamos
 
-| Padrão observado | Onde aparece | Como entrou na Cuxões |
+| Padrão observado | Onde aparece | Como entrou na AzConfort |
 | --- | --- | --- |
 | Escala de firmeza visual (eixo Macio → Firme) | Zissou [V], Saatva [V] | Escala de 5 níveis com texto, nos cards e na página de produto |
 | Seletor de tamanho com medidas em cm junto ao preço | Saatva [V], Simba [V], Casper [V] | Cartões de tamanho com nome, cm e preço; tabela de medidas |
