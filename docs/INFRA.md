@@ -96,8 +96,10 @@ quando a sessão começa). Regra completa em [`CLAUDE.md`](../CLAUDE.md), item *
 - **“azconfort's Project”** (ref `sefoubkgoorqkaexbian`), na organização **“azconfort's Org”**
   (`uhawvckmhmcoxqpymulv`), criada pelo Cristian. Região `us-east-2` (EUA), perto das funções da Vercel (`iad1`).
   Plano **free**.
-- Estrutura pronta: 20 migrations aplicadas, as mesmas do tronco, incluindo `20261201000100_grants_service_role.sql` (PR #51, já na base,
-  dá ao `service_role` acesso às tabelas). O cadastro aberto está desligado e o `site_url` aponta para
+- Estrutura: 21 migrations aplicadas (conferido em 03/12/2026). São as 20 do tronco, incluindo
+  `20261201000100_grants_service_role.sql` (PR #51, que dá ao `service_role` acesso às tabelas), mais
+  `20261202000200_pagamento_online.sql`, do PR #40, aplicada em 03/12/2026 com o “ok” do Cristian. **O banco fica uma
+  migration à frente do tronco até o #40 entrar.** O cadastro aberto está desligado e o `site_url` aponta para
   `www.azconfort.com.br`.
 - Começou vazio, por decisão do Cristian (02/12/2026): nada foi copiado do `cuxoes`, que tinha 0 produtos publicados.
   Tem a conta do PIN e o admin do painel (`/admin`).
