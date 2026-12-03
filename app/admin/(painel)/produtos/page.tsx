@@ -7,6 +7,8 @@ import { formatPrice } from "@/lib/catalog/money";
 import { fromPriceCents } from "@/lib/catalog/product-helpers";
 import { normalizeText } from "@/lib/catalog/query";
 import { PRODUCT_STATUSES, STATUS_LABELS, type ProductStatus } from "@/lib/catalog/types";
+import { publishIssues } from "@/lib/validation/product";
+import { ListPublishButton } from "@/components/admin/list-publish-button";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { PageHeader, ProductThumb, ReadinessMeter } from "@/components/admin/ui";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +21,9 @@ export const metadata: Metadata = { title: "Produtos" };
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", timeZone: "America/Sao_Paulo" });
 
 export default async function AdminProductsPage({ searchParams }: PageProps<"/admin/produtos">) {
-  await requireStaffPage("editor", "itens");
+  const staff = await requireStaffPage("editor", "itens");
+  // Publicar e tirar da loja pela lista: só administradores (issue #16). A ação do servidor confere de novo.
+  const isAdmin = staff.role === "admin";
   const params = await searchParams;
   const status = (PRODUCT_STATUSES as readonly string[]).includes(String(params.status))
     ? (params.status as ProductStatus)
@@ -139,6 +143,16 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
                     <span className="hidden text-sm text-muted md:block">{dateFormat.format(new Date(p.updatedAt))}</span>
                     <ChevronRightIcon className="col-start-3 row-span-2 row-start-1 h-5 w-5 text-muted md:col-start-auto md:row-span-1 md:row-start-auto" />
                   </Link>
+                  {isAdmin && p.status !== "archived" ? (
+                    <div className="px-4 pb-3 md:flex md:justify-end">
+                      <ListPublishButton
+                        productId={p.id}
+                        productName={p.name}
+                        status={p.status}
+                        issues={p.status === "published" ? [] : publishIssues(p).map((i) => i.message)}
+                      />
+                    </div>
+                  ) : null}
                 </li>
               );
             })}
