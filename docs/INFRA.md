@@ -8,7 +8,7 @@
 | O quê | Onde | Situação em 02/12/2026 |
 | --- | --- | --- |
 | Código | GitHub `cristiancsc34/ecomerce`, branch `claude/azconfort-loja-real` | A `main` é legado — não usar |
-| Site no ar | Vercel, conta `cristians-projects-006bedc2`, projeto `azconfort` | No ar, mas **parado em 19/11** (11 PRs atrás da base) |
+| Site no ar | Vercel, conta `cristians-projects-006bedc2`, projeto `azconfort` | No ar, mas **parado em 19/11** (14 PRs atrás da base) |
 | Domínio e DNS | Registro.br | Sem nenhum registro de e-mail |
 | Banco, painel e fotos | Supabase, projeto `cuxoes` (conta do Cristian) | É o que a loja usa. Vai ser trocado pelo projeto novo |
 | E-mail para o cliente | Resend (escolhido em [`NOTIFICACOES.md`](NOTIFICACOES.md)) | Domínio ainda não verificado |
@@ -47,7 +47,7 @@ quando a sessão começa). Regra completa em [`CLAUDE.md`](../CLAUDE.md), item *
   Vercel em 02/12/2026). O nome `cuxoes` que aparece em docs antigas é do projeto anterior.
 - **Branch de produção: `claude/quirky-maxwell-xkyvq6`**, e não a base. O que está no ar é o código de 19/11/2026
   (commit `7b32b80`). Em 02/12/2026 esse mesmo commit foi republicado, com o “ok” do Cristian, só para aplicar o PIN
-  novo do painel; o código não mudou. Os 11 PRs mesclados na base de 19 a 21/11 (#14, #15, #18 a #26) **não estão no ar**. Correção,
+  novo do painel; o código não mudou. Os 14 PRs mesclados na base depois disso (#14, #15, #18 a #26, #35, #36 e #51) **não estão no ar**. Correção,
   decisão do Cristian: Vercel → `azconfort` → Settings → Git → **Production Branch → `claude/azconfort-loja-real`** e
   publicar o deploy mais recente da base. A prévia da base está pronta (build ok).
 - Rotas agendadas (cron): em [`vercel.json`](../vercel.json) — `/api/avisos` e `/api/trama/sincronizar`.
@@ -96,7 +96,7 @@ quando a sessão começa). Regra completa em [`CLAUDE.md`](../CLAUDE.md), item *
 - **“azconfort's Project”** (ref `sefoubkgoorqkaexbian`), na organização **“azconfort's Org”**
   (`uhawvckmhmcoxqpymulv`), criada pelo Cristian. Região `us-east-2` (EUA), perto das funções da Vercel (`iad1`).
   Plano **free**.
-- Estrutura pronta: 20 migrations aplicadas, sendo as 19 do tronco mais `20261201000100_grants_service_role.sql` (PR #51,
+- Estrutura pronta: 20 migrations aplicadas, as mesmas do tronco, incluindo `20261201000100_grants_service_role.sql` (PR #51, já na base,
   dá ao `service_role` acesso às tabelas). O cadastro aberto está desligado e o `site_url` aponta para
   `www.azconfort.com.br`.
 - **Vazio:** sem produtos, usuários, pedidos nem fotos. O site e a Vercel continuam no `cuxoes`.
