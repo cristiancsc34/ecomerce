@@ -1,16 +1,16 @@
 # Infraestrutura — onde fica cada coisa
 
-> Conferido em **02/12/2026**. Quem mudar qualquer item abaixo atualiza este arquivo no mesmo PR.
+> Conferido em **03/12/2026**. Quem mudar qualquer item abaixo atualiza este arquivo no mesmo PR.
 > Nada aqui tem segredo: chaves e senhas ficam só nos painéis (Vercel, Supabase, Resend), nunca no repositório.
 
 ## Resumo
 
-| O quê | Onde | Situação em 02/12/2026 |
+| O quê | Onde | Situação em 03/12/2026 |
 | --- | --- | --- |
-| Código | GitHub `cristiancsc34/ecomerce`, branch `claude/azconfort-loja-real` | A `main` é legado — não usar |
-| Site no ar | Vercel, conta `cristians-projects-006bedc2`, projeto `azconfort` | No ar, mas **parado em 19/11** (14 PRs atrás da base) |
+| Código | GitHub `cristiancsc34/ecomerce`, branch `claude/azconfort-loja-real` | É a branch padrão; a antiga `main` foi apagada |
+| Site no ar | Vercel, conta `cristians-projects-006bedc2`, projeto `azconfort` | Publica a base desde 03/12/2026: **todo merge vai direto para o site** |
 | Domínio e DNS | Registro.br | Sem nenhum registro de e-mail |
-| Banco, painel e fotos | Supabase, projeto `cuxoes` (conta do Cristian) | É o que a loja usa. Vai ser trocado pelo projeto novo |
+| Banco, painel e fotos | Supabase, projeto `sefoubkgoorqkaexbian` (org “azconfort's Org”, do Cristian) | Em produção desde 03/12/2026; o `cuxoes` ficou para as prévias |
 | E-mail para o cliente | Resend (escolhido em [`NOTIFICACOES.md`](NOTIFICACOES.md)) | Domínio ainda não verificado |
 
 ## Conta Atlas: nada vai para lá
@@ -43,15 +43,16 @@ quando a sessão começa). Regra completa em [`CLAUDE.md`](../CLAUDE.md), item *
   `www`.
 - Conta: `cristians-projects-006bedc2`. Projeto: **`azconfort`**, ligado a este repositório (conferido pela API da
   Vercel em 02/12/2026). O nome `cuxoes` que aparece em docs antigas é do projeto anterior.
-- **Branch de produção: `claude/quirky-maxwell-xkyvq6`**, e não a base. O que está no ar é o código de 19/11/2026
-  (commit `7b32b80`). Em 02/12/2026 esse mesmo commit foi republicado, com o “ok” do Cristian, só para aplicar o PIN
-  novo do painel; o código não mudou. Os 14 PRs mesclados na base depois disso (#14, #15, #18 a #26, #35, #36 e #51) **não estão no ar**. Correção,
-  decisão do Cristian: Vercel → `azconfort` → Settings → Git → **Production Branch → `claude/azconfort-loja-real`** e
-  publicar o deploy mais recente da base. A prévia da base está pronta (build ok).
+- **Branch de produção: `claude/azconfort-loja-real`** (a base), desde 03/12/2026 às 00:34 UTC, a pedido do Cristian.
+  Até então era `claude/quirky-maxwell-xkyvq6`, com o código parado em 19/11/2026 (commit `7b32b80`).
+- Primeiro deploy de produção da base: `dpl_3jQ4zQUTbFJD9eYcBEsH5mmD37R5` (commit `7987352`). Conferido no mesmo dia:
+  páginas da loja e do painel sem erro, login por PIN funcionando, catálogo vazio (banco começou do zero).
+- **Todo merge na base publica direto em produção.** Por isso: PR só entra com o CI verde, com o teste de aceitação da
+  issue e com o “ok” do Cristian (regra do `CLAUDE.md`: o Claude não faz deploy de produção por conta própria).
+- Volta de emergência: promover o deploy `dpl_8anzJCXBTWzNeP5KNTf2dekg1xcH` (código de 19/11, ligado ao `cuxoes`).
 - Rotas agendadas (cron): em [`vercel.json`](../vercel.json) — `/api/avisos` e `/api/trama/sincronizar`.
-- Deploy de produção: nunca feito pelo Claude (regra do `CLAUDE.md`).
 
-### Variáveis cadastradas (02/12/2026, só os nomes)
+### Variáveis cadastradas (03/12/2026, só os nomes)
 
 | Variável | Produção | Prévia |
 | --- | --- | --- |
@@ -63,12 +64,10 @@ quando a sessão começa). Regra completa em [`CLAUDE.md`](../CLAUDE.md), item *
 - **Faltam** (lista completa em [`.env.example`](../.env.example)): e-mail (`RESEND_API_KEY`, `EMAIL_FROM`), 3D
   (`TRIPO_API_KEY`), proteção dos crons (`CRON_SECRET`, issue #5), pagamento online (`BLU_API_TOKEN`, que vem da Blu, e a chave de serviço do Supabase na prévia),
   integração Trama (`TRAMA_*`) e WhatsApp (`WHATSAPP_*`). `ALLOW_INDEXING` só no dia do lançamento (PR #37).
-- **Banco por ambiente (desde 02/12/2026):** as variáveis do Supabase e do PIN de **produção** apontam para o banco
-  novo; as de **prévia** continuam no `cuxoes`, que vira banco de teste. As de produção valem a partir do próximo deploy
-  de produção.
-- Duas cópias de `CATALOG_SOURCE` e `NEXT_PUBLIC_SITE_URL` presas à prévia da branch base impedem a Vercel de trocar a
-  branch de produção (erro `branch_used_for_env_variable`). Apagar as duas antes da troca: os valores são iguais aos de
-  produção.
+- **Banco por ambiente:** as variáveis do Supabase e do PIN (`ADMIN_PIN_EMAIL`, `ADMIN_PIN_PASSWORD`) de **produção**
+  apontam para o banco novo; as de **prévia**, para o `cuxoes`, que virou banco de teste.
+- Não prender variável à branch base na prévia: a Vercel não deixa trocar a branch de produção enquanto existir uma
+  (erro `branch_used_for_env_variable`). As duas que existiam foram apagadas em 03/12/2026.
 - Mudar variável exige o “ok” do Cristian. Os valores ficam só no painel da Vercel.
 
 ## Domínio e DNS (Registro.br)
@@ -88,12 +87,11 @@ quando a sessão começa). Regra completa em [`CLAUDE.md`](../CLAUDE.md), item *
 
 ## Banco de dados (Supabase)
 
-- Projeto `cuxoes`, na **conta do Cristian**. O nome técnico fica como está (issue #3, ver `CLAUDE.md`).
-- Painel da loja (`/admin`, com PIN) ligado a ele. Fotos no bucket `product-media`.
 - Migrations em [`supabase/migrations`](../supabase/migrations). Aplicar migration exige o “ok” do Cristian.
 - Variáveis: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`.
+- Fotos no bucket `product-media`. Os nomes técnicos ficam como estão (issue #3, ver `CLAUDE.md`).
 
-### Projeto novo (criado em 02/12/2026, ainda não usado pela loja)
+### Banco da loja (produção desde 03/12/2026)
 
 - **“azconfort's Project”** (ref `sefoubkgoorqkaexbian`), na organização **“azconfort's Org”**
   (`uhawvckmhmcoxqpymulv`), criada pelo Cristian. Região `us-east-2` (EUA), perto das funções da Vercel (`iad1`).
@@ -101,13 +99,17 @@ quando a sessão começa). Regra completa em [`CLAUDE.md`](../CLAUDE.md), item *
 - Estrutura pronta: 20 migrations aplicadas, as mesmas do tronco, incluindo `20261201000100_grants_service_role.sql` (PR #51, já na base,
   dá ao `service_role` acesso às tabelas). O cadastro aberto está desligado e o `site_url` aponta para
   `www.azconfort.com.br`.
-- **Vazio:** sem produtos, usuários, pedidos nem fotos. O site e a Vercel continuam no `cuxoes`.
+- Começou vazio, por decisão do Cristian (02/12/2026): nada foi copiado do `cuxoes`, que tinha 0 produtos publicados.
+  Tem a conta do PIN e o admin do painel (`/admin`).
 - **Sem backup:** em 02/12/2026 a API mostrava 0 backups e sem restauração por horário (PITR). Backup diário só existe no
   plano pago.
-- **Decisão do Cristian (02/12/2026): ele vira o banco da loja, começando do zero.** Nada é copiado do `cuxoes`:
-  pela chave pública, o `cuxoes` tinha 0 produtos publicados e só as 2 categorias que a migration já cria.
-- Já feito em 02/12/2026: conta do PIN e admin criados no banco novo (login testado) e variáveis de produção trocadas.
-- Falta: a produção da Vercel passar a sair da base, publicar e conferir site, painel e checkout.
+
+### Banco de teste (prévias): `cuxoes`
+
+- Projeto `cuxoes` (ref `pcrxojzztizrpjwxwvhz`), na conta do Cristian. Era o banco da loja até 03/12/2026.
+- **Está atrás do tronco:** faltam pelo menos as migrations `20261119000300` e `20261120000100` (conferido em 03/12 pela
+  chave pública: não existem a tabela `shipping_carrier_quotes` nem os campos de SEO das categorias). Telas que usam isso podem dar erro nas prévias até as migrations
+  serem aplicadas nele.
 
 ## E-mail (Resend)
 
@@ -144,14 +146,14 @@ curl -s https://rdap.registro.br/domain/azconfort.com.br
 
 Tirar cada item daqui quando resolver.
 
-1. Trocar a branch de produção da Vercel para `claude/azconfort-loja-real` (antes, apagar as 2 cópias presas à branch,
-   ver “Site (Vercel)”) e publicar. Produção parada em 19/11.
-2. Decidir se o repositório continua público.
-3. Ligar o e-mail (Resend da AzConfort + registros no DNS).
-4. Pagamento Blu: a branch `claude/blissful-allen-n35tv8` foi refeita em 02/12/2026 em cima da base e do PR #40, mas
+1. Decidir se o repositório continua público.
+2. Ligar o e-mail (Resend da AzConfort + registros no DNS).
+3. Pagamento Blu: a branch `claude/blissful-allen-n35tv8` foi refeita em 02/12/2026 em cima da base e do PR #40, mas
    ainda não tem PR. As 3 variáveis da Blu valem só na prévia dessa branch; as outras prévias e a produção seguem no pagamento manual. Pagamento exige o
    “ok” do Cristian.
-5. Acesso do Claude ao `cuxoes`: em 02/12/2026 o `SUPABASE_ACCESS_TOKEN` do ambiente das sessões estava inválido, e o
+4. Acesso do Claude ao `cuxoes`: em 02/12/2026 o `SUPABASE_ACCESS_TOKEN` do ambiente das sessões estava inválido, e o
    token salvo para `api.supabase.com` só abre a organização nova (no `cuxoes` dá 403).
-6. Banco novo (`sefoubkgoorqkaexbian`): decidir se o plano sai do free (sem backup e pausado após 1 semana sem uso)
+5. Banco da loja (`sefoubkgoorqkaexbian`): decidir se o plano sai do free (sem backup e pausado após 1 semana sem uso)
    para o Pro antes de receber pedidos.
+6. Banco de teste (`cuxoes`): aplicar as migrations que faltam (ou criar outro banco de teste) para as prévias
+   funcionarem por inteiro.
