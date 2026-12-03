@@ -5,21 +5,39 @@ liga sem programar: planilha no painel, variáveis na Vercel ou uma lista de cid
 depois de um **novo deploy**. Segredo nunca vai para o chat nem para o repositório: só no painel da Vercel, marcado
 como **Sensitive**.
 
+## Atenção: merge na base é deploy de produção
+
+Desde 03/12/2026 a produção da Vercel publica a branch `claude/azconfort-loja-real` ([`INFRA.md`](INFRA.md)): **todo
+merge na base vai direto para www.azconfort.com.br**. Por isso a ordem dos merges importa.
+
+Ordem sugerida (conferida em 03/12/2026):
+
+1. **#37 trava de indexação**, antes de publicar qualquer produto. Hoje o `robots.txt` do site libera o Google.
+2. **#47** (pendências da revisão) e **#48** (mensagens de erro do Tripo): não mudam nada que o cliente veja.
+3. **#46** botões Publicar e Tirar da loja no painel.
+4. **#41** frete só nas cidades atendidas. Antes, cadastrar no painel a forma de entrega com valor 0 (seção Logística):
+   sem ela, cidade atendida continua com frete a combinar.
+5. **#39** importar produtos por planilha, depois do ok de preço e estoque na issue #43.
+6. **#38** vitrine de demonstração, depois do #37 e com a migração `20261202000100_vitrine_demo` aplicada no banco da
+   produção. Sem a migração, nada muda na vitrine.
+7. **#40** pagamento plugável e, quando a homologação com a Blu passar, o **#54** (Blu).
+8. **#32** SEO e guias (espera a aprovação dos textos) e **#52** (docs da infraestrutura).
+
 ## 1. Já dá para fazer (dezembro)
 
-- [ ] Revisar e decidir os PRs abertos contra `claude/azconfort-loja-real`:
-  - #35 (CI do PIN), #36 (textos), #32 (SEO e guias, espera a aprovação dos textos)
-  - #37 trava de indexação (`ALLOW_INDEXING`)
-  - #38 vitrine com os produtos de demonstração
-  - #39 importar produtos por planilha
-  - #40 pagamento online plugável
-  - #41 frete grátis só nas cidades atendidas
-- [ ] Trocar o `ADMIN_PIN` na Vercel e fazer um novo deploy.
-- [ ] Criar `CRON_SECRET` na Vercel (avisos automáticos e sincronização com o Trama; sem ela, as rotas respondem 401).
-- [ ] Aplicar no Supabase as migrações pendentes, nesta ordem (com backup antes):
-  `20261119000100_frete_e_pagamento_no_checkout`, `20261119000200_publicar_sem_preco`,
-  `20261119000300_frete_transportadoras`, `20261120000100_categorias_seo`, `20261202000100_vitrine_demo` (PR #38),
-  `20261202000200_pagamento_online` (PR #40).
+Já feito, segundo o [`INFRA.md`](INFRA.md) e o PR #54 (não conferi o banco daqui):
+
+- [x] `ADMIN_PIN` trocado (02/12) e produção publicando a base (03/12).
+- [x] Banco novo da produção (`sefoubkgoorqkaexbian`) com as migrações do tronco e a `20261202000200_pagamento_online`.
+
+Falta:
+
+- [ ] Criar `CRON_SECRET` na Vercel (avisos automáticos, sincronização com o Trama e conferência diária das cobranças
+  online; sem ela, as rotas respondem 401). Obrigatória antes de ligar o pagamento online.
+- [ ] Banco da produção: aplicar `20261202000100_vitrine_demo` (PR #38) só se for usar a vitrine de demonstração, e
+  `20261202000300_pagamento_em_dobro` (PR #54) antes de ligar a Blu. Sempre com backup antes.
+- [ ] Banco das prévias (`cuxoes`): aplicar as migrações do tronco que faltam (pelo menos `20261119000300` e
+  `20261120000100`) e as de pagamento, para testar a homologação da Blu.
 - [ ] Dados da empresa em `config/brand.ts`: razão social, CNPJ, endereço, WhatsApp, e-mail (issues #6 e #13).
   Campo vazio fica escondido na loja.
 - [ ] Revisão jurídica das políticas (entrega, trocas, privacidade, termos).
@@ -36,6 +54,9 @@ como **Sensitive**.
 - [ ] Abrir cada rascunho, conferir a pré-visualização e publicar (só com preço, descrição e foto principal).
 
 ### Pagamento
+
+O pagamento de verdade vai ser pela **Blu** (PR #54, em rascunho até chegar o token de homologação; passo a passo no
+`PAGAMENTO.md` do PR). O Mercado Pago fica como alternativa pronta.
 
 Mercado Pago ([`PAGAMENTO.md`](PAGAMENTO.md)):
 
