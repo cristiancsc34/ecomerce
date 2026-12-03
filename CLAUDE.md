@@ -28,6 +28,7 @@ Loja: [www.azconfort.com.br](https://www.azconfort.com.br). Branch base de todo 
   - o link da prévia da Vercel.
 - **Antes de abrir cada PR, rodar o teste de aceitação da issue** e informar o resultado no PR.
 - Ao terminar cada issue: parar e mandar o link do PR ao Cristian antes de começar a próxima.
+- Antes de começar a próxima issue, leia os comentários "Revisão do time AZ" no PR anterior e corrija tudo o que foi apontado nesse mesmo PR.
 
 ### Ordem do backlog (`az-backlog`)
 
