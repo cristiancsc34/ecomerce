@@ -28,18 +28,41 @@ const demoRepository: CatalogRepository = {
   },
 };
 
+/**
+ * Produto de demonstração do catálogo real (issue #29): aparece na vitrine só
+ * para apresentar a loja. O preço que estiver no banco nunca sai daqui (nem
+ * para a tela, nem para o assistente, nem para a sacola).
+ */
+export function toShowcase(product: Product): Product {
+  return {
+    ...product,
+    showcaseOnly: true,
+    priceCents: null,
+    compareAtPriceCents: null,
+    variants: product.variants.map((v) => ({ ...v, priceCents: null })),
+  };
+}
+
+/**
+ * Publicados e reais, mais os de demonstração em rascunho (vitrine de
+ * demonstração, issue #29). O RLS do banco decide o que o visitante lê: sem a
+ * migração `vitrine_demo`, os de demonstração simplesmente não voltam.
+ */
+export const VISIBLE_PRODUCTS_FILTER = "and(status.eq.published,is_demo.eq.false),and(status.eq.draft,is_demo.eq.true)";
+
 const supabaseRepository: CatalogRepository = {
   async listVisibleProducts() {
     const supabase = createPublicSupabaseClient();
     const { data, error } = await supabase
       .from("products")
       .select(PUBLIC_PRODUCT_COLUMNS)
-      .eq("status", "published")
-      .eq("is_demo", false)
-      .order("published_at", { ascending: false })
+      .or(VISIBLE_PRODUCTS_FILTER)
+      // Produtos à venda primeiro; os de demonstração depois.
+      .order("is_demo", { ascending: true })
+      .order("published_at", { ascending: false, nullsFirst: false })
       .limit(500);
     if (error) throw new Error(`Falha ao carregar o catálogo: ${error.message}`);
-    return ((data ?? []) as unknown as ProductRow[]).map(mapProduct);
+    return ((data ?? []) as unknown as ProductRow[]).map(mapProduct).map((p) => (p.isDemo ? toShowcase(p) : p));
   },
   async listCategories() {
     const supabase = createPublicSupabaseClient();

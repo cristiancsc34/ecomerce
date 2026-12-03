@@ -57,8 +57,12 @@ describe("realidade aumentada em tamanho real (banco)", () => {
   });
 
   it("a vitrine (anon) pode ler as colunas novas", async () => {
-    const r = await as(db, "anon", (tx) => tx.query("select usdz_storage_path, real_scale, bounds_cm from public.product_media"));
-    // Produto não publicado: nenhuma linha, mas sem erro de permissão de coluna.
-    expect(r.rows).toEqual([]);
+    const r = await as(db, "anon", (tx) =>
+      tx.query<{ is_demo: boolean }>(
+        "select m.usdz_storage_path, m.real_scale, m.bounds_cm, p.is_demo from public.product_media m join public.products p on p.id = m.product_id",
+      ),
+    );
+    // Sem erro de permissão de coluna. Produto não publicado não aparece; só as demonstrações da vitrine (issue #29).
+    expect(r.rows.every((row) => row.is_demo)).toBe(true);
   });
 });

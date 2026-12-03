@@ -56,10 +56,11 @@ describe.skipIf(!enabled)("Supabase real (local)", () => {
     expect(error).not.toBeNull();
   });
 
-  it("anônimo não vê rascunhos/demonstrações e não escreve", async () => {
+  it("anônimo não vê rascunhos (só as demonstrações da vitrine, issue #29) e não escreve", async () => {
     const c = client();
     const { data } = await c.from("products").select("id,status,is_demo");
-    expect((data ?? []).every((p) => p.status === "published" && !p.is_demo)).toBe(true);
+    // Publicado e real, ou demonstração em rascunho (vitrine de demonstração).
+    expect((data ?? []).every((p) => (p.status === "published" && !p.is_demo) || (p.is_demo && p.status === "draft"))).toBe(true);
     const insert = await c.from("products").insert({ name: "x", slug: `x-${suffix}` });
     expect(insert.error).not.toBeNull();
     const rpc = await c.rpc("save_product", { p_product_id: null, p_data: {} });
@@ -76,8 +77,9 @@ describe.skipIf(!enabled)("Supabase real (local)", () => {
 
   it("usuário logado fora da equipe não vê rascunhos, não cria produto e não envia arquivo", async () => {
     const c = await signedIn(outsider.email, outsider.password);
-    const { data } = await c.from("products").select("id,status");
-    expect((data ?? []).every((p) => p.status === "published")).toBe(true);
+    const { data } = await c.from("products").select("id,status,is_demo");
+    // Rascunho só se for demonstração da vitrine (issue #29).
+    expect((data ?? []).every((p) => p.status === "published" || (p.is_demo && p.status === "draft"))).toBe(true);
     const rpc = await c.rpc("save_product", {
       p_product_id: null,
       p_data: { name: "Hack", slug: `hack-${suffix}`, variants: [] },

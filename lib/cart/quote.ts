@@ -31,6 +31,11 @@ export function quoteCart(items: CartItem[], products: Product[]): CartQuote {
       issues.add("Um item não está mais disponível e foi removido da sacola.");
       continue;
     }
+    // Vitrine de demonstração (issue #29): nunca entra na sacola, venha de onde vier.
+    if (product.showcaseOnly) {
+      issues.add(`“${product.name}” é um produto de demonstração e ainda não está à venda.`);
+      continue;
+    }
 
     let variant = null;
     if (product.variants.length) {

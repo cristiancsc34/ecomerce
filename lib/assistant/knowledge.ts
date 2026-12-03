@@ -14,6 +14,7 @@ import { FIRMNESS_LABELS, type Product } from "@/lib/catalog/types";
 const NOT_CONFIRMED = "não confirmado pela loja (não informe nenhum valor)";
 
 function priceLine(product: Product): string {
+  if (product.showcaseOnly) return "produto de demonstração, ainda não está à venda (não informe preço nem ofereça compra)";
   const variants = sortedVariants(product);
   if (variants.length) {
     return variants

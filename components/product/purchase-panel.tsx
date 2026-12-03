@@ -9,12 +9,12 @@ import { availability, fromPriceCents, hasPriceRange, sortedVariants } from "@/l
 import { SIZE_INFO, type Product, type ProductVariant } from "@/lib/catalog/types";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { BagIcon, CheckIcon, CubeIcon } from "@/components/ui/icons";
-import { NO_PRICE_LABEL } from "./price";
+import { NO_PRICE_LABEL, SHOWCASE_MESSAGE, SHOWCASE_SHORT_LABEL } from "./price";
 import { useVariantSelection } from "./variant-selection";
 
 type PanelProduct = Pick<
   Product,
-  "id" | "name" | "priceCents" | "compareAtPriceCents" | "stockQuantity" | "variants" | "isDemo"
+  "id" | "name" | "priceCents" | "compareAtPriceCents" | "stockQuantity" | "variants" | "isDemo" | "showcaseOnly"
 >;
 
 type PanelProps = { product: PanelProduct; has3d?: boolean };
@@ -95,9 +95,11 @@ export function PurchasePanel({
   const status = availability(product, variant);
   const outOfStock = status === "out_of_stock";
   // Sem preço: o produto (sem variações) ou a variação escolhida.
+  const showcase = Boolean(product.showcaseOnly);
   const noPrice = needsVariant ? variant !== null && variant.priceCents === null : product.priceCents === null;
   const mustChooseSize = needsVariant && !variant;
-  const canAdd = !noPrice && !outOfStock && !mustChooseSize;
+  // Vitrine de demonstração (issue #29): nunca entra na sacola.
+  const canAdd = !showcase && !noPrice && !outOfStock && !mustChooseSize;
 
   function add(): boolean {
     if (!canAdd) return false;
@@ -118,19 +120,20 @@ export function PurchasePanel({
     el?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
   }
 
-  const blockedLabel = noPrice ? NO_PRICE_LABEL : outOfStock ? "Indisponível no momento" : null;
+  const blockedLabel = showcase ? SHOWCASE_SHORT_LABEL : noPrice ? NO_PRICE_LABEL : outOfStock ? "Indisponível no momento" : null;
   // Sem preço: a saída útil é tirar dúvidas com o assistente (só se ele estiver ligado).
-  const askAssistant = noPrice && assistant;
+  const askAssistant = (showcase || noPrice) && assistant;
 
-  const priceText =
-    price !== null
+  const priceText = showcase
+    ? null
+    : price !== null
       ? formatPrice(price)
       : variant === null && fromPriceCents(product) !== null
         ? `${hasPriceRange(product) ? "a partir de " : ""}${formatPrice(fromPriceCents(product)!)}`
         : null;
 
   const showCompare =
-    !needsVariant && product.compareAtPriceCents !== null && product.priceCents !== null && product.compareAtPriceCents > product.priceCents;
+    !showcase && !needsVariant && product.compareAtPriceCents !== null && product.priceCents !== null && product.compareAtPriceCents > product.priceCents;
 
   const barButton = "h-full flex-1 rounded-none! px-2! text-sm!";
 
@@ -174,7 +177,11 @@ export function PurchasePanel({
     <div className="space-y-4">
       <div className="rounded-lg bg-cloud px-4 py-3">
         <p className="text-3xl font-bold text-air-blue-ink" aria-live="polite" data-testid="preco-atual">
-          {priceText ?? <span className="text-xl font-semibold text-ink">{NO_PRICE_LABEL}</span>}
+          {priceText ?? (
+            <span className="text-xl font-semibold text-ink" data-testid={showcase ? "aviso-demonstracao" : undefined}>
+              {showcase ? SHOWCASE_MESSAGE : NO_PRICE_LABEL}
+            </span>
+          )}
           {showCompare ? (
             <span className="ml-2 text-base font-medium text-muted line-through">
               <span className="sr-only">Preço anterior: </span>
@@ -182,9 +189,9 @@ export function PurchasePanel({
             </span>
           ) : null}
         </p>
-        {priceText === null ? <p className="mt-1 text-sm text-muted">Este produto ainda não está à venda pelo site.</p> : null}
-        {status === "in_stock" ? <p className="mt-1 text-sm font-medium text-success">Disponível</p> : null}
-        {outOfStock ? <p className="mt-1 text-sm font-medium text-danger">Indisponível no momento</p> : null}
+        {priceText === null && !showcase ? <p className="mt-1 text-sm text-muted">Este produto ainda não está à venda pelo site.</p> : null}
+        {!showcase && status === "in_stock" ? <p className="mt-1 text-sm font-medium text-success">Disponível</p> : null}
+        {!showcase && outOfStock ? <p className="mt-1 text-sm font-medium text-danger">Indisponível no momento</p> : null}
       </div>
 
       {byColor ? (
@@ -267,7 +274,7 @@ export function PurchasePanel({
                     {vStatus === "out_of_stock" ? <span className="block text-xs text-muted">Indisponível</span> : null}
                   </span>
                   <span className="flex items-center gap-2 text-[0.9375rem] font-semibold text-deep-fjord">
-                    {v.priceCents === null ? NO_PRICE_LABEL : formatPrice(v.priceCents)}
+                    {v.priceCents === null ? (showcase ? null : NO_PRICE_LABEL) : formatPrice(v.priceCents)}
                     {selected ? <CheckIcon className="h-5 w-5" /> : null}
                   </span>
                 </label>

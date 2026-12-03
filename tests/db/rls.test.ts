@@ -35,13 +35,18 @@ async function setStatus(actor: "admin" | "editor", productId: string, status: s
 }
 
 describe("visitante anônimo", () => {
-  it("não vê rascunhos nem demonstrações", async () => {
-    const rows = await as(db, "anon", (tx) => tx.query("select id from public.products"));
-    expect(rows.rows).toEqual([]);
-    const media = await as(db, "anon", (tx) => tx.query("select id from public.product_media"));
-    expect(media.rows).toEqual([]);
-    const variants = await as(db, "anon", (tx) => tx.query("select id from public.product_variants"));
-    expect(variants.rows).toEqual([]);
+  it("não vê rascunhos; demonstrações só em rascunho (vitrine de demonstração, issue #29)", async () => {
+    const rows = await as(db, "anon", (tx) => tx.query<{ is_demo: boolean; status: string }>("select is_demo, status from public.products"));
+    expect(rows.rows.length).toBeGreaterThan(0);
+    expect(rows.rows.every((r) => r.is_demo && r.status === "draft")).toBe(true);
+    const media = await as(db, "anon", (tx) =>
+      tx.query<{ is_demo: boolean }>("select p.is_demo from public.product_media m join public.products p on p.id = m.product_id"),
+    );
+    expect(media.rows.every((r) => r.is_demo)).toBe(true);
+    const variants = await as(db, "anon", (tx) =>
+      tx.query<{ is_demo: boolean }>("select p.is_demo from public.product_variants v join public.products p on p.id = v.product_id"),
+    );
+    expect(variants.rows.every((r) => r.is_demo)).toBe(true);
   });
 
   it("vê categorias", async () => {
@@ -86,8 +91,9 @@ describe("visitante anônimo", () => {
 
 describe("usuário logado que não é da equipe", () => {
   it("não vê rascunhos e não cria produtos", async () => {
-    const rows = await as(db, "outsider", (tx) => tx.query("select id from public.products"));
-    expect(rows.rows).toEqual([]);
+    // Só as demonstrações em rascunho da vitrine (issue #29); nenhum rascunho comum.
+    const rows = await as(db, "outsider", (tx) => tx.query<{ is_demo: boolean }>("select is_demo from public.products"));
+    expect(rows.rows.every((r) => r.is_demo)).toBe(true);
     await expect(
       as(db, "outsider", (tx) => tx.query("select public.save_product(null, $1::jsonb)", [JSON.stringify(productPayload())])),
     ).rejects.toThrow(/row-level security/);
