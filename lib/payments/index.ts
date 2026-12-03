@@ -25,9 +25,21 @@ const FACTORIES: Record<Exclude<PaymentProviderId, "manual">, () => PaymentProvi
   blu: () => createBluProvider(),
 };
 
+/** Motivos de bloqueio já registrados no log (um aviso por motivo, não um por página aberta). */
+const loggedBlocks = new Set<string>();
+
 /** Provedor ligado agora, ou null (sem cobrança online: a loja confirma pelo painel). */
 export function activePaymentProvider(env: Env = process.env): PaymentProvider | null {
   const config = paymentConfig(env);
+  if (config.provider !== "manual" && config.blockedReason) {
+    // Configurado mas travado (ex.: homologação na produção): a loja segue no manual e o motivo fica no log da
+    // Vercel. Só nomes de variáveis, nunca valores.
+    const key = `${config.provider}:${config.blockedReason}`;
+    if (!loggedBlocks.has(key)) {
+      loggedBlocks.add(key);
+      console.error(`[pagamento] ${config.provider} desligado: ${config.blockedReason}`);
+    }
+  }
   if (config.provider === "manual" || config.provider === "invalido" || !config.online) return null;
   return FACTORIES[config.provider]();
 }

@@ -5,7 +5,8 @@
 checkout do site (`/finalizar`) e os avisos automáticos a cada etapa do pedido já estão no código
 (`lib/notifications/order-dispatch.ts`, com Resend e a API oficial da Meta em `lib/notifications/providers.ts`): só
 enviam com as chaves configuradas no servidor e o canal ligado pelo dono. Como ligar: [`FRETE-E-AVISOS.md`](FRETE-E-AVISOS.md).
-O pagamento confirmado por webhook ainda não existe ([`PAGAMENTO.md`](PAGAMENTO.md)).
+O pagamento online (Mercado Pago ou Blu) confirma o pedido sozinho pelo aviso do provedor quando estiver ligado; hoje
+está desligado, esperando as credenciais ([`PAGAMENTO.md`](PAGAMENTO.md)).
 
 ## Fluxo (como está hoje)
 
@@ -89,7 +90,7 @@ Já feito desde a primeira versão deste documento: o checkout do site com a cai
 1. Escolher os provedores, criar as contas, aprovar na Meta os modelos de WhatsApp (pt_BR; a lista atual, um por etapa
    do pedido, está em [`FRETE-E-AVISOS.md`](FRETE-E-AVISOS.md)) e verificar o domínio de e-mail.
 2. Configurar as chaves na Vercel e ligar os canais no painel (**Entrega e avisos**).
-3. Pagamento online com **webhook verificado**: espera a API do banco Blue ([`PAGAMENTO.md`](PAGAMENTO.md)).
+3. Pagamento online com **aviso conferido** (Mercado Pago ou Blu): espera as credenciais ([`PAGAMENTO.md`](PAGAMENTO.md)).
 
 Fontes de preço: [Meta — preços da plataforma WhatsApp Business](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing),
 [Kommo — novas regras de cobrança](https://support.kommo.com/docs/updated-pricing-rules-for-whatsapp-business.md),

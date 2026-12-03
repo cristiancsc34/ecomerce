@@ -77,6 +77,8 @@ describe("Blu: configuração", () => {
     const site = paymentConfig({ ...BLU, NEXT_PUBLIC_SITE_URL: "https://www.azconfort.com.br" });
     expect(site).toMatchObject({ online: false, blockedReason: expect.stringMatching(/homologação/) });
     expect(paymentConfig({ ...BLU, NEXT_PUBLIC_SITE_URL: "https://azconfort-git-x.vercel.app" }).online).toBe(true);
+    // Prévia que herdou o endereço da produção: a Vercel diz que é prévia, e isso vale.
+    expect(paymentConfig({ ...BLU, VERCEL_ENV: "preview", NEXT_PUBLIC_SITE_URL: "https://www.azconfort.com.br" }).online).toBe(true);
   });
 
   it("produção da Blu só liga na produção da Vercel (numa prévia, a cobrança real cairia no banco de teste)", () => {

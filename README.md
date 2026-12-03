@@ -1,8 +1,8 @@
 # AzConfort — loja de móveis (azconfort.com.br)
 
 Loja online responsiva de móveis (sofás, mesas, poltronas e cadeiras), com painel administrativo seguro, frete por CEP,
-estúdio de fotos e 3D com IA e visualização 3D. O pagamento online ainda espera a API do banco Blue
-([`docs/PAGAMENTO.md`](docs/PAGAMENTO.md)).
+estúdio de fotos e 3D com IA e visualização 3D. O pagamento online é plugável (Mercado Pago ou Blu) e fica desligado
+até as credenciais chegarem ([`docs/PAGAMENTO.md`](docs/PAGAMENTO.md)).
 
 <!-- kit:remover -->
 A especificação original está em [`SPEC-MVP-CUXOES.md`](SPEC-MVP-CUXOES.md) (a loja nasceu como “Cuxões”; desde
@@ -76,7 +76,7 @@ Copie [`.env.example`](.env.example) para `.env.local`.
 | `ANTHROPIC_API_KEY`, `ASSISTANT_MODEL`, `ASSISTANT_ENABLED` | **não** | Assistente de vendas (botão “Ajuda”): a chave liga; modelo e desligamento são opcionais ([`docs/ASSISTENTE.md`](docs/ASSISTENTE.md)) |
 | `RESEND_API_KEY`, `EMAIL_FROM` | **não** | Avisos de pedido por e-mail (Resend) ([`docs/FRETE-E-AVISOS.md`](docs/FRETE-E-AVISOS.md)) |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_API_VERSION` | **não** | Avisos de pedido pelo WhatsApp (API oficial da Meta) ([`docs/FRETE-E-AVISOS.md`](docs/FRETE-E-AVISOS.md)) |
-| `CRON_SECRET` | **não** | Protege as rotas agendadas `/api/avisos` e `/api/trama/sincronizar` ([`vercel.json`](vercel.json)) |
+| `CRON_SECRET` | **não** | Protege as rotas agendadas `/api/avisos` (que também confere as cobranças pendentes) e `/api/trama/sincronizar`, e a conferência manual `/api/pagamentos/conferir` ([`vercel.json`](vercel.json)). Com pagamento online ligado, é obrigatória na prática |
 | `MELHOR_ENVIO_TOKEN`, `MELHOR_ENVIO_CONTATO`, `FRETE_CEP_ORIGEM`, `MELHOR_ENVIO_AMBIENTE`, `MELHOR_ENVIO_SERVICOS` | **não** | Frete por transportadora (Melhor Envio), desligado sem token. Não estão no `.env.example`: o que pôr em cada uma está em [`docs/FRETE-TRANSPORTADORAS.md`](docs/FRETE-TRANSPORTADORAS.md) |
 | `PAYMENT_PROVIDER`, `MERCADOPAGO_*`, `BLU_*` | **não** | Pagamento online plugável: vazio = manual (como hoje), `simulado` (testes), `mercadopago` ou `blu`. Ver [`docs/PAGAMENTO.md`](docs/PAGAMENTO.md) |
 | `THREE_D_MODEL_*`, `EMAIL_PROVIDER`, `EMAIL_API_KEY` | não | Só reservadas no `.env.example` para integrações futuras; o código não lê. Não configure |
@@ -214,7 +214,7 @@ docs/                 segurança, decisões, referências de UX, IA e 3D
 - [Fábrica e logística: integração com o Trama](docs/INTEGRACAO-TRAMA.md)
 - [Frete por região e avisos automáticos (WhatsApp e e-mail)](docs/FRETE-E-AVISOS.md)
 - [Frete com transportadoras (Melhor Envio), cotado pelo CEP](docs/FRETE-TRANSPORTADORAS.md)
-- [Pagamento: Pix, cartão e boleto (banco Blue)](docs/PAGAMENTO.md)
+- [Pagamento online plugável: Mercado Pago e Blu](docs/PAGAMENTO.md)
 - [SEO: como colocar a loja no Google](docs/SEO.md)
 - [Painel da loja: acesso por PIN, telas e cadastro](docs/PAINEL.md)
 - [Checklist de segurança](docs/SEGURANCA.md)

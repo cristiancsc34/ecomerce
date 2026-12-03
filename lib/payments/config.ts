@@ -25,7 +25,7 @@ export const SHARED_REQUIRED_ENV = ["SUPABASE_SERVICE_ROLE_KEY"];
 
 export type PaymentConfig =
   | { provider: "manual"; online: false; missing: [] }
-  /** PAYMENT_PROVIDER com um nome que não existe: nada liga, e o motivo aparece em log e no painel. */
+  /** PAYMENT_PROVIDER com um nome que não existe: nada liga, e o motivo vai para o log (lib/payments/index.ts). */
   | { provider: "invalido"; online: false; missing: []; blockedReason: string }
   | { provider: Exclude<PaymentProviderId, "manual">; online: boolean; missing: string[]; blockedReason?: string };
 

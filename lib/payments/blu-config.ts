@@ -37,11 +37,13 @@ export const MIN_WEBHOOK_SECRET_LENGTH = 24;
 
 const isProduction = (env: Env) => (env.VERCEL_ENV || env.NEXT_PUBLIC_VERCEL_ENV || "").trim() === "production";
 
-/** Endereços da loja de verdade: mesmo que VERCEL_ENV falte, a homologação não liga com o site neles. */
+/** Endereços da loja de verdade: se VERCEL_ENV faltar, a homologação não liga com o site neles. */
 const LIVE_HOSTS = ["azconfort.com.br", "www.azconfort.com.br"];
 
 function isLiveSite(env: Env): boolean {
-  if (isProduction(env)) return true;
+  // Quando a Vercel diz o ambiente, ele vale (uma prévia pode herdar o endereço da produção em NEXT_PUBLIC_SITE_URL).
+  const vercelEnv = (env.VERCEL_ENV || env.NEXT_PUBLIC_VERCEL_ENV || "").trim();
+  if (vercelEnv) return vercelEnv === "production";
   const site = env.NEXT_PUBLIC_SITE_URL?.trim();
   if (!site) return false;
   try {
