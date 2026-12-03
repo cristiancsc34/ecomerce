@@ -130,9 +130,11 @@ Documentação da API: https://integracao.useblu.com.br (API Pix Blu e API Link 
    da Vercel **da prévia** a resposta 200 (o aviso da homologação vai para o endereço da prévia do passo 3). Sem a
    liberação para automação, a Deployment Protection barra o aviso: nesse caso, na homologação a confirmação vem só
    pela consulta da página do pedido.
-7. Produção: as mesmas variáveis **só** no ambiente **Production** (não em Preview nem em Development), com
-   `BLU_AMBIENTE=producao`, o token de produção, um segredo do aviso novo e o `CRON_SECRET` (conferência diária).
-   Variável nova só vale num deploy novo: crie as variáveis e depois publique.
+7. Produção: primeiro, as 2 migrações de pagamento (`20261202000200` e `20261202000300`) no banco da produção, com o
+   ok do Cristian (desde 03/12 a produção tem banco próprio, separado do `cuxoes`). Depois, as mesmas variáveis **só** no
+   ambiente **Production** (não em Preview nem em Development), com `BLU_AMBIENTE=producao`, o token de produção, um
+   segredo do aviso novo e o `CRON_SECRET` (conferência diária). Variável nova só vale num deploy novo: crie as
+   variáveis e depois publique.
 
 **Perguntas em aberto para a Blu** (o código já trata cada uma de forma segura, mas convém confirmar):
 
