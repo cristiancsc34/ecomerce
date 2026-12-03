@@ -150,9 +150,12 @@ Tirar cada item daqui quando resolver.
 
 1. Decidir se o repositório continua público.
 2. Ligar o e-mail (Resend da AzConfort + registros no DNS).
-3. Pagamento Blu: a branch `claude/blissful-allen-n35tv8` foi refeita em 02/12/2026 em cima da base e do PR #40, mas
-   ainda não tem PR. As 3 variáveis da Blu valem só na prévia dessa branch; as outras prévias e a produção seguem no pagamento manual. Pagamento exige o
-   “ok” do Cristian.
+3. Pagamento online (com o “ok” do Cristian):
+   - O PR #40 traz o pagamento plugável. A migration dele (`20261202000200`) já está no banco da loja.
+   - A Blu está no PR #54, em rascunho. Ele sai da branch `claude/blissful-allen-n35tv8`, aponta para o #40 e fecha a #53.
+   - A migration do #54 (`20261202000300_pagamento_em_dobro`) **não foi aplicada em nenhum banco**. Ela entra na
+     produção depois do merge do #54 e antes de ligar a Blu.
+   - As 3 variáveis da Blu valem só na prévia da branch do #54. As outras prévias e a produção seguem no pagamento manual.
 4. Acesso do Claude ao `cuxoes`: em 02/12/2026 o `SUPABASE_ACCESS_TOKEN` do ambiente das sessões estava inválido, e o
    token salvo para `api.supabase.com` só abre a organização nova (no `cuxoes` dá 403).
 5. Banco da loja (`sefoubkgoorqkaexbian`): decidir se o plano sai do free (sem backup e pausado após 1 semana sem uso)
