@@ -1,10 +1,12 @@
 import { Suspense } from "react";
-import { siteUrl } from "@/config/site";
+import { isDemoMode, siteUrl } from "@/config/site";
 import { arFiles, hasConfirmedSpecs, model3d, primaryImage } from "@/lib/catalog/product-helpers";
 import { colorOptions, colorVariants, galleryFor } from "@/lib/catalog/variants";
 import type { Product } from "@/lib/catalog/types";
 import { breadcrumbJsonLd, productJsonLd } from "@/lib/seo/structured-data";
 import { JsonLd } from "@/components/seo/json-ld";
+import { ShippingEstimate } from "@/components/checkout/shipping-options";
+import { SERVED_AREAS_BADGE, servedAreasEnabled } from "@/lib/shipping/served-cities";
 import { Badge } from "@/components/ui/badge";
 import { FaqList } from "@/components/ui/faq-list";
 import { Paragraphs } from "@/components/ui/paragraphs";
@@ -108,6 +110,19 @@ export function ProductView({ product, preview = false }: { product: Product; pr
                 <PurchasePanelWithParams product={panelProduct} has3d={Boolean(model)} />
               </Suspense>
             )}
+
+            {/* Cidades atendidas (issue #28): selo e consulta do frete pelo CEP. */}
+            {!preview && !product.isDemo && !isDemoMode() && servedAreasEnabled() ? (
+              <section id="frete" aria-labelledby="frete-titulo" className="scroll-mt-28 space-y-2 rounded-lg border border-line p-3">
+                <h2 id="frete-titulo" className="text-[0.9375rem] font-semibold text-ink">
+                  {SERVED_AREAS_BADGE}
+                </h2>
+                <ShippingEstimate
+                  inputId="produto-cep"
+                  items={product.variants.length ? [] : [{ productId: product.id, variantId: null, quantity: 1 }]}
+                />
+              </section>
+            ) : null}
           </div>
         </div>
       </VariantSelectionProvider>

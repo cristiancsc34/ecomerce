@@ -211,6 +211,7 @@ docs/                 segurança, decisões, referências de UX, IA e 3D
 
 - [Fluxo de compra: do produto à entrega (e depois)](docs/FLUXO-DE-COMPRA.md)
 - [Logística pós-compra: do pedido à entrega](docs/LOGISTICA.md)
+- [Frete grátis nas cidades atendidas do Paraná](docs/FRETE-CIDADES-ATENDIDAS.md)
 - [Fábrica e logística: integração com o Trama](docs/INTEGRACAO-TRAMA.md)
 - [Frete por região e avisos automáticos (WhatsApp e e-mail)](docs/FRETE-E-AVISOS.md)
 - [Frete com transportadoras (Melhor Envio), cotado pelo CEP](docs/FRETE-TRANSPORTADORAS.md)

@@ -182,7 +182,11 @@ export function CheckoutView({ enabled }: { enabled: boolean }) {
   const chosenShipping =
     (entrega && shipping && shippingState.status === "done" && shippingState.options.find((o) => o.id === shipping.id)) || null;
   const blockedByDemo = quote.hasDemoItems;
-  const canSubmit = inSync && !blockedByDemo && quote.lines.length > 0;
+  // Cidades atendidas (issue #28): fora da lista, a entrega não fecha (o servidor confere de novo).
+  const outsideArea = entrega && shippingState.status === "done" && shippingState.coverage.status === "fora" ? shippingState.coverage.message ?? null : null;
+  // Consulta do CEP com erro (CEP não encontrado, ViaCEP fora do ar): a tela também não libera o envio.
+  const shippingError = entrega && shippingState.status === "error" ? shippingState.message : null;
+  const canSubmit = inSync && !blockedByDemo && !outsideArea && !shippingError && quote.lines.length > 0;
 
   const err = (key: string) => errors[key];
   const clearError = (key: string) =>
@@ -357,7 +361,11 @@ export function CheckoutView({ enabled }: { enabled: boolean }) {
 
   const blockReason = blockedByDemo
     ? "A sacola tem produtos de demonstração, que não podem ser pedidos."
-    : !inSync
+    : outsideArea
+      ? outsideArea
+      : shippingError
+      ? shippingError
+      : !inSync
       ? "Confira as mudanças na sacola antes de enviar o pedido."
       : null;
 
