@@ -1,7 +1,8 @@
 # Experiência do cliente: auditoria e prioridades (03/11/2026)
 
-Percorri a loja no ar (https://cuxoes.vercel.app) como cliente, no celular (iPhone 13) e no computador: início,
-produtos, produto, categoria, busca, sacola, atendimento, entrega, conta e página inexistente.
+Percorri a loja no ar (na época, no endereço antigo da Vercel, que saiu do ar; hoje a loja está em
+https://www.azconfort.com.br) como cliente, no celular (iPhone 13) e no computador: início, produtos, produto,
+categoria, busca, sacola, atendimento, entrega, conta e página inexistente.
 
 ## Medições
 

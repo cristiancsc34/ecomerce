@@ -174,7 +174,7 @@ enable_refresh_token_rotation = true
 # Requires enable_refresh_token_rotation = true.
 refresh_token_reuse_interval = 10
 # Allow/disallow new user signups to your project.
-# Cuxões: sem cadastro público. Contas da equipe são criadas por scripts/create-admin.mjs.
+# AzConfort: sem cadastro público. Contas da equipe são criadas por scripts/create-admin.mjs.
 enable_signup = false
 # Allow/disallow anonymous sign-ins to your project.
 enable_anonymous_sign_ins = false
