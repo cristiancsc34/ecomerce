@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
+import { ACCOUNTS } from "./tests/e2e-supabase/accounts";
 
 /**
  * E2E do PAINEL contra um Supabase real rodando localmente:
@@ -21,6 +22,13 @@ const PORT = 3201;
 const VIACEP_LOG = path.join(tmpdir(), "viacep-falso.log");
 /** Onde o teste marca Pix e links como pagos ou vencidos na Blu falsa (tests/e2e-supabase/blu-falso.mjs). */
 const BLU_FALSO_DIR = path.join(tmpdir(), "blu-falso");
+/**
+ * PIN do painel SÓ para o servidor deste teste (lib/admin/pin.ts liga o PIN
+ * apenas com as três variáveis). É o PIN que admin.spec.ts digita, e a conta é
+ * a de admin criada pelo global setup no Supabase local. Nada disso vale na
+ * Vercel nem em produção.
+ */
+const PIN_DE_TESTE = "1234";
 
 export default defineConfig({
   testDir: "tests/e2e-supabase",
@@ -58,6 +66,10 @@ export default defineConfig({
       BLU_API_TOKEN: "token-da-blu-falsa",
       BLU_WEBHOOK_SECRET: "segredo-e2e-blu-com-mais-de-24-caracteres",
       BLU_FALSO_DIR,
+      // Entrada por PIN ligada só aqui (o teste "PIN: errado mostra erro; 1234 entra no painel").
+      ADMIN_PIN: PIN_DE_TESTE,
+      ADMIN_PIN_EMAIL: ACCOUNTS.admin.email,
+      ADMIN_PIN_PASSWORD: ACCOUNTS.admin.password,
     },
   },
 });
