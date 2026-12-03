@@ -31,12 +31,10 @@ quando a sessão começa). Regra completa em [`CLAUDE.md`](../CLAUDE.md), item *
   pessoa pode ver o código.
 - **Branch base:** `claude/azconfort-loja-real`. Cada issue vai numa branch `az/<nome>` com PR contra a base (fluxo no
   [`CLAUDE.md`](../CLAUDE.md)).
-- **`main`:** só tem a maquete antiga “RoyalMarket” (`ecomerce/index.html`, de 13/08/2025), anterior à loja. Fora de
-  uso. Regra: nunca trabalhar nem fazer merge nela.
-- **Atenção — branch padrão:** o GitHub ainda abre o repositório na `main`. Por isso uma sessão nova começa na maquete e
-  não lê este arquivo nem o `CLAUDE.md`. Em 02/12/2026 duas sessões caíram nisso (`claude/exciting-bohr-fy0k4m` e
-  `claude/blissful-allen-n35tv8`). Correção, decisão do Cristian: **Settings → General → Default branch →
-  `claude/azconfort-loja-real`**.
+- **Branch padrão:** `claude/azconfort-loja-real`, desde 03/12/2026. Sessões novas já abrem na loja e leem o
+  `CLAUDE.md`.
+- **RoyalMarket apagada:** em 03/12/2026 o Cristian apagou a `main`, que só tinha a maquete antiga “RoyalMarket” (de
+  13/08/2025), e 4 branches feitas em cima dela. Não existe mais `main` neste repositório.
 - CI: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml), em todo PR e no push de `main`, `az/**` e `claude/**`.
 
 ## Site (Vercel)
@@ -65,8 +63,12 @@ quando a sessão começa). Regra completa em [`CLAUDE.md`](../CLAUDE.md), item *
 - **Faltam** (lista completa em [`.env.example`](../.env.example)): e-mail (`RESEND_API_KEY`, `EMAIL_FROM`), 3D
   (`TRIPO_API_KEY`), proteção dos crons (`CRON_SECRET`, issue #5), pagamento online (`BLU_API_TOKEN`, que vem da Blu, e a chave de serviço do Supabase na prévia),
   integração Trama (`TRAMA_*`) e WhatsApp (`WHATSAPP_*`). `ALLOW_INDEXING` só no dia do lançamento (PR #37).
-- **Prévia e produção usam o mesmo banco**: a URL e a chave pública do Supabase são uma entrada só para os dois
-  ambientes. Um teste feito numa prévia grava no banco real.
+- **Banco por ambiente (desde 02/12/2026):** as variáveis do Supabase e do PIN de **produção** apontam para o banco
+  novo; as de **prévia** continuam no `cuxoes`, que vira banco de teste. As de produção valem a partir do próximo deploy
+  de produção.
+- Duas cópias de `CATALOG_SOURCE` e `NEXT_PUBLIC_SITE_URL` presas à prévia da branch base impedem a Vercel de trocar a
+  branch de produção (erro `branch_used_for_env_variable`). Apagar as duas antes da troca: os valores são iguais aos de
+  produção.
 - Mudar variável exige o “ok” do Cristian. Os valores ficam só no painel da Vercel.
 
 ## Domínio e DNS (Registro.br)
@@ -104,12 +106,8 @@ quando a sessão começa). Regra completa em [`CLAUDE.md`](../CLAUDE.md), item *
   plano pago.
 - **Decisão do Cristian (02/12/2026): ele vira o banco da loja, começando do zero.** Nada é copiado do `cuxoes`:
   pela chave pública, o `cuxoes` tinha 0 produtos publicados e só as 2 categorias que a migration já cria.
-- O que falta para a troca:
-  1. criar no banco novo o usuário admin e a conta usada pelo PIN do painel;
-  2. a produção da Vercel passar a sair da base (clique do Cristian);
-  3. trocar as 3 variáveis do Supabase **de produção** para o banco novo. A sugestão é deixar as prévias no `cuxoes`,
-     como banco de teste;
-  4. conferir site, painel e checkout.
+- Já feito em 02/12/2026: conta do PIN e admin criados no banco novo (login testado) e variáveis de produção trocadas.
+- Falta: a produção da Vercel passar a sair da base, publicar e conferir site, painel e checkout.
 
 ## E-mail (Resend)
 
@@ -146,15 +144,14 @@ curl -s https://rdap.registro.br/domain/azconfort.com.br
 
 Tirar cada item daqui quando resolver.
 
-1. Trocar a branch padrão do GitHub para `claude/azconfort-loja-real`.
-2. Trocar a branch de produção da Vercel para `claude/azconfort-loja-real` e publicar (produção parada em 19/11).
-3. Decidir se o repositório continua público.
-4. Ligar o e-mail (Resend da AzConfort + registros no DNS).
-5. Pagamento Blu: a branch `claude/blissful-allen-n35tv8` foi refeita em 02/12/2026 em cima da base e do PR #40, mas
+1. Trocar a branch de produção da Vercel para `claude/azconfort-loja-real` (antes, apagar as 2 cópias presas à branch,
+   ver “Site (Vercel)”) e publicar. Produção parada em 19/11.
+2. Decidir se o repositório continua público.
+3. Ligar o e-mail (Resend da AzConfort + registros no DNS).
+4. Pagamento Blu: a branch `claude/blissful-allen-n35tv8` foi refeita em 02/12/2026 em cima da base e do PR #40, mas
    ainda não tem PR. As 3 variáveis da Blu valem só na prévia dessa branch; as outras prévias e a produção seguem no pagamento manual. Pagamento exige o
    “ok” do Cristian.
-6. Acesso do Claude ao `cuxoes`: em 02/12/2026 o `SUPABASE_ACCESS_TOKEN` do ambiente das sessões estava inválido, e o
+5. Acesso do Claude ao `cuxoes`: em 02/12/2026 o `SUPABASE_ACCESS_TOKEN` do ambiente das sessões estava inválido, e o
    token salvo para `api.supabase.com` só abre a organização nova (no `cuxoes` dá 403).
-7. Decidir se as prévias ganham um banco de teste separado (hoje gravam no banco real).
-8. Banco novo (`sefoubkgoorqkaexbian`): decidir se o plano sai do free (sem backup e pausado após 1 semana sem uso)
+6. Banco novo (`sefoubkgoorqkaexbian`): decidir se o plano sai do free (sem backup e pausado após 1 semana sem uso)
    para o Pro antes de receber pedidos.
