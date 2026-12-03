@@ -4,7 +4,8 @@
  *
  * - BLU_API_TOKEN: token de integração da Blu (um por CNPJ), enviado pelo time de integração da Blu.
  * - BLU_WEBHOOK_SECRET: segredo que vai na URL do aviso cadastrada na Blu (a Blu não assina os avisos).
- * - BLU_AMBIENTE: "homologacao" (api-hlg.blu.com.br, sem dinheiro) ou "producao" (api.blu.com.br).
+ * - BLU_AMBIENTE: "homologacao" (api-hlg.blu.com.br, sem dinheiro; nunca na loja de verdade) ou "producao"
+ *   (api.blu.com.br; só na produção da Vercel, para cobrança real nunca cair no banco de teste das prévias).
  * - BLU_API_URL (opcional): outro endereço da API, se a Blu pedir. Só https (http só em localhost, para testes).
  * - BLU_MAX_PARCELAS (opcional, 1 a 12, padrão 12): máximo de parcelas no cartão (link de pagamento da Blu).
  * - BLU_PIX_VALIDADE_DIAS (opcional, 1 a 30, padrão 1): por quantos dias o Pix vale (vence no fim do dia).
@@ -35,6 +36,20 @@ export type BluSettings = {
 export const MIN_WEBHOOK_SECRET_LENGTH = 24;
 
 const isProduction = (env: Env) => (env.VERCEL_ENV || env.NEXT_PUBLIC_VERCEL_ENV || "").trim() === "production";
+
+/** Endereços da loja de verdade: mesmo que VERCEL_ENV falte, a homologação não liga com o site neles. */
+const LIVE_HOSTS = ["azconfort.com.br", "www.azconfort.com.br"];
+
+function isLiveSite(env: Env): boolean {
+  if (isProduction(env)) return true;
+  const site = env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (!site) return false;
+  try {
+    return LIVE_HOSTS.includes(new URL(site).hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
 
 function intInRange(raw: string | undefined, min: number, max: number, fallback: number): number | null {
   const value = raw?.trim();
@@ -69,13 +84,17 @@ export function readBluSettings(env: Env): { ok: true; settings: BluSettings } |
     return { ok: false, reason: 'BLU_AMBIENTE precisa ser "homologacao" ou "producao".' };
   }
   const ambiente = ambienteRaw as BluAmbiente;
-  if (ambiente === "homologacao" && isProduction(env)) {
+  if (ambiente === "homologacao" && isLiveSite(env)) {
     // Na homologação nenhum dinheiro entra: na loja de verdade o cliente acharia que pagou.
     return { ok: false, reason: "A Blu em homologação não liga na produção (BLU_AMBIENTE=producao para cobrar de verdade)." };
   }
+  if (ambiente === "producao" && !isProduction(env)) {
+    // Numa prévia (banco de teste) ou no computador, a cobrança seria de verdade e ninguém da loja a veria no painel.
+    return { ok: false, reason: "A Blu em produção só liga na produção da Vercel: nas prévias e no computador, use BLU_AMBIENTE=homologacao." };
+  }
   const baseUrl = parseBaseUrl(env.BLU_API_URL, ambiente, env);
   if (!baseUrl) return { ok: false, reason: "BLU_API_URL precisa ser um endereço https:// sem usuário, senha ou parâmetros." };
-  if ((ambiente === "producao" || isProduction(env)) && new URL(baseUrl).hostname === new URL(BASE_URL.homologacao).hostname) {
+  if ((ambiente === "producao" || isLiveSite(env)) && new URL(baseUrl).hostname === new URL(BASE_URL.homologacao).hostname) {
     // Mesmo motivo: a homologação não recebe dinheiro, mas devolveria "pago" e o pedido seria confirmado.
     return { ok: false, reason: "BLU_API_URL aponta para a homologação da Blu: na produção, deixe em branco (ou use o endereço de produção)." };
   }

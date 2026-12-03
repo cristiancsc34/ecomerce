@@ -72,7 +72,21 @@ describe("Blu: configuração", () => {
     expect(prod.online).toBe(false);
     expect(prod).toMatchObject({ blockedReason: expect.stringMatching(/homologação/) });
     expect(paymentConfig({ ...BLU, VERCEL_ENV: "production", BLU_AMBIENTE: "producao" }).online).toBe(true);
-    expect(paymentConfig({ ...BLU, BLU_AMBIENTE: "PRODUCAO" }).online).toBe(true);
+    expect(paymentConfig({ ...BLU, VERCEL_ENV: "production", BLU_AMBIENTE: "PRODUCAO" }).online).toBe(true);
+    // Sem VERCEL_ENV, o endereço da loja de verdade também barra a homologação.
+    const site = paymentConfig({ ...BLU, NEXT_PUBLIC_SITE_URL: "https://www.azconfort.com.br" });
+    expect(site).toMatchObject({ online: false, blockedReason: expect.stringMatching(/homologação/) });
+    expect(paymentConfig({ ...BLU, NEXT_PUBLIC_SITE_URL: "https://azconfort-git-x.vercel.app" }).online).toBe(true);
+  });
+
+  it("produção da Blu só liga na produção da Vercel (numa prévia, a cobrança real cairia no banco de teste)", () => {
+    for (const env of [{}, { VERCEL_ENV: "preview" }, { VERCEL_ENV: "development" }, { NEXT_PUBLIC_SITE_URL: "https://www.azconfort.com.br" }]) {
+      expect(paymentConfig({ ...BLU, ...env, BLU_AMBIENTE: "producao" })).toMatchObject({
+        online: false,
+        blockedReason: expect.stringMatching(/só liga na produção da Vercel/),
+      });
+    }
+    expect(paymentConfig({ ...BLU, NEXT_PUBLIC_VERCEL_ENV: "production", BLU_AMBIENTE: "producao" }).online).toBe(true);
   });
 
   it("ambiente escolhe o endereço da API; BLU_API_URL só https (http só em localhost, fora da produção)", () => {
@@ -81,15 +95,16 @@ describe("Blu: configuração", () => {
       return r.ok ? r.settings.baseUrl : r.reason;
     };
     expect(base({})).toBe("https://api-hlg.blu.com.br");
-    expect(base({ BLU_AMBIENTE: "producao" })).toBe("https://api.blu.com.br");
+    expect(base({ BLU_AMBIENTE: "producao", VERCEL_ENV: "production" })).toBe("https://api.blu.com.br");
     expect(base({ BLU_API_URL: "https://outra.blu.com.br/" })).toBe("https://outra.blu.com.br");
     expect(base({ BLU_API_URL: "http://127.0.0.1:4010" })).toBe("http://127.0.0.1:4010");
     expect(base({ BLU_API_URL: "http://api.blu.com.br" })).toMatch(/https/);
     expect(base({ BLU_API_URL: "https://u:s@api.blu.com.br" })).toMatch(/https/);
     expect(readBluSettings({ ...BLU, BLU_AMBIENTE: "producao", VERCEL_ENV: "production", BLU_API_URL: "http://localhost:4010" }).ok).toBe(false);
     // Produção apontando para a homologação: a Blu de teste diria "pago" sem dinheiro nenhum.
-    expect(base({ BLU_AMBIENTE: "producao", BLU_API_URL: "https://api-hlg.blu.com.br" })).toMatch(/homologação/);
+    expect(base({ BLU_AMBIENTE: "producao", VERCEL_ENV: "production", BLU_API_URL: "https://api-hlg.blu.com.br" })).toMatch(/homologação/);
     expect(base({ BLU_AMBIENTE: "producao", VERCEL_ENV: "production", BLU_API_URL: "https://api-hlg.blu.com.br/" })).toMatch(/homologação/);
+    expect(base({ NEXT_PUBLIC_SITE_URL: "https://www.azconfort.com.br", BLU_API_URL: "https://api-hlg.blu.com.br" })).toMatch(/homologação/);
     expect(base({ BLU_API_URL: "https://api-hlg.blu.com.br" })).toBe("https://api-hlg.blu.com.br");
   });
 
