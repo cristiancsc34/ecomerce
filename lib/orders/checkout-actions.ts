@@ -15,7 +15,7 @@ import { checkoutInputSchema, checkoutItemSchema, checkoutToRpc, CHECKOUT_MAX_IT
 
 /**
  * Checkout do site. O cliente escolhe a forma de entrega (frete pelo CEP) e a de pagamento (Pix, cartão ou boleto);
- * o pedido entra como "recebido". Enquanto o pagamento online (banco Blue) não estiver ligado, a loja envia a
+ * o pedido entra como "recebido". Enquanto o pagamento online (Blu) não estiver ligado, a loja envia a
  * cobrança e confirma o pagamento pelo painel. Preço, frete e totais são calculados no banco (public.place_site_order).
  */
 

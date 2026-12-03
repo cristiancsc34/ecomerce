@@ -15,11 +15,12 @@ como **Sensitive**.
   - #40 pagamento online plugável
   - #41 frete grátis só nas cidades atendidas
 - [ ] Trocar o `ADMIN_PIN` na Vercel e fazer um novo deploy.
-- [ ] Criar `CRON_SECRET` na Vercel (avisos automáticos e sincronização com o Trama; sem ela, as rotas respondem 401).
+- [ ] Criar `CRON_SECRET` na Vercel (avisos automáticos, sincronização com o Trama e conferência diária das cobranças
+  online; sem ela, as rotas respondem 401). Obrigatória antes de ligar o pagamento online.
 - [ ] Aplicar no Supabase as migrações pendentes, nesta ordem (com backup antes):
   `20261119000100_frete_e_pagamento_no_checkout`, `20261119000200_publicar_sem_preco`,
   `20261119000300_frete_transportadoras`, `20261120000100_categorias_seo`, `20261202000100_vitrine_demo` (PR #38),
-  `20261202000200_pagamento_online` (PR #40).
+  `20261202000200_pagamento_online` (PR #40), `20261202000300_pagamento_em_dobro` (Blu, PR da issue #53).
 - [ ] Dados da empresa em `config/brand.ts`: razão social, CNPJ, endereço, WhatsApp, e-mail (issues #6 e #13).
   Campo vazio fica escondido na loja.
 - [ ] Revisão jurídica das políticas (entrega, trocas, privacidade, termos).
@@ -46,7 +47,16 @@ Mercado Pago ([`PAGAMENTO.md`](PAGAMENTO.md)):
   (a `SUPABASE_SERVICE_ROLE_KEY` já existe em produção).
 - [ ] Novo deploy.
 
-Outro banco (Blue, Asaas, Pagar.me): mandar a documentação da API. É um arquivo novo em `lib/payments/`.
+Blu (issue #53, passo a passo em [`PAGAMENTO.md`](PAGAMENTO.md)):
+
+- [ ] Homologação feita na prévia (token de homologação da Blu, aviso cadastrado com a liberação da Vercel).
+- [ ] Migrações `20261202000200` e `20261202000300` aplicadas e `CRON_SECRET` criada.
+- [ ] Na Vercel, **só em Production**: `PAYMENT_PROVIDER=blu`, `BLU_AMBIENTE=producao`, `BLU_API_TOKEN` (de produção)
+  e `BLU_WEBHOOK_SECRET` (novo, diferente do da prévia). Depois, novo deploy.
+- [ ] A Blu cadastra o aviso de produção: `https://www.azconfort.com.br/api/pagamentos/aviso?provedor=blu&segredo=...`.
+- [ ] A Blu não avisa estorno: conferir no portal da Blu antes de enviar cada pedido pago.
+
+Outro banco (Asaas, Pagar.me): mandar a documentação da API. É um arquivo novo em `lib/payments/`.
 
 Para testar antes, sem dinheiro: no ambiente **Preview** da Vercel, `PAYMENT_PROVIDER=simulado` e
 `SUPABASE_SERVICE_ROLE_KEY`.

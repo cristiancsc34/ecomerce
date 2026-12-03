@@ -112,6 +112,30 @@ describe("confirmação de pagamento pelo provedor", () => {
     expect((await orderState(id)).internal_notes).toBeNull();
   });
 
+  it("segundo pagamento do mesmo pedido (ou de pedido cancelado) marca a cobrança e avisa a equipe", async () => {
+    const id = await orderWithCharge(40000, "PED-6-aaaa0006");
+    await asService((tx) =>
+      tx.query("insert into public.payment_charges (order_id, provider, provider_charge_id, amount_cents, checkout_url) values ($1, 'mercadopago', 'PED-6-bbbb0006', 40000, 'https://pagar.exemplo/y')", [id]),
+    );
+    expect(await confirm("PED-6-aaaa0006", "pago", 40000)).toBe("confirmado");
+    expect(await confirm("PED-6-bbbb0006", "pago", 40000)).toBe("pago_duplicado");
+    let state = await orderState(id);
+    expect(state.status).toBe("pago");
+    expect(state.events).toEqual(["pago"]);
+    expect(state.internal_notes).toMatch(/cobrança PED-6-bbbb0006 \(40000 centavos\), mas o pedido já estava "pago"/);
+    expect(await chargeStatus("PED-6-bbbb0006")).toBe("pago");
+    // Aviso repetido da segunda cobrança: não duplica o alerta.
+    expect(await confirm("PED-6-bbbb0006", "pago", 40000)).toBe("ja_pago");
+    state = await orderState(id);
+    expect(state.internal_notes!.match(/Pagamento em dobro/g)).toHaveLength(1);
+
+    const cancelled = await orderWithCharge(20000, "PED-7-aaaa0007");
+    await db.query("update public.orders set status = 'cancelado' where id = $1", [cancelled]);
+    expect(await confirm("PED-7-aaaa0007", "pago", 20000)).toBe("pago_duplicado");
+    expect((await orderState(cancelled)).status).toBe("cancelado");
+    expect((await orderState(cancelled)).internal_notes).toMatch(/já estava "cancelado"/);
+  });
+
   it("recusado só registra na cobrança", async () => {
     const id = await orderWithCharge(50000, "PED-3-aaaa0003");
     expect(await confirm("PED-3-aaaa0003", "falhou", null)).toBe("registrado");

@@ -15,7 +15,8 @@ import type { OrderTracking } from "@/lib/orders/tracking";
 import { buttonClasses, ButtonLink } from "@/components/ui/button";
 import { ChatIcon, CheckIcon, ClockIcon, TruckIcon } from "@/components/ui/icons";
 import { CopyOrderLink } from "@/components/orders/copy-order-link";
-import { PayNowButton } from "@/components/orders/pay-now-button";
+import { OnlinePayment } from "@/components/orders/online-payment";
+import type { OnlineMethod } from "@/lib/payments/types";
 
 const dateTime = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
@@ -53,15 +54,15 @@ export function OrderView({
   order,
   token,
   isNew = false,
-  onlinePayment = false,
+  onlinePayment = null,
 }: {
   order: OrderTracking;
   token: string;
   isNew?: boolean;
-  /** Pagamento online ligado (lib/payments): mostra "Pagar agora" enquanto o pedido espera pagamento. */
-  onlinePayment?: boolean;
+  /** Pagamento online ligado (lib/payments → onlinePaymentOptions): formas e parcelas. Null = a loja cobra pelo WhatsApp. */
+  onlinePayment?: { methods: OnlineMethod[] | null; maxInstallments: number | null } | null;
 }) {
-  const canPayOnline = onlinePayment && order.status === "recebido" && order.totalCents > 0;
+  const canPayOnline = Boolean(onlinePayment) && order.status === "recebido" && order.totalCents > 0;
   const steps = customerSteps(order.deliveryMethod);
   const off = order.status === "cancelado" || order.status === "devolucao_solicitada" || order.status === "devolvido";
   const finished = off || order.status === "entregue";
@@ -108,8 +109,12 @@ export function OrderView({
           <h3 className="mt-5 font-semibold">O que acontece agora</h3>
           <ol className="mt-2 space-y-2 text-sm">
             {[
-              canPayOnline
-                ? "Pague pelo botão abaixo. O pedido é confirmado assim que o pagamento cair."
+              order.status !== "recebido" && !off
+                ? "Pagamento confirmado."
+                : canPayOnline
+                ? onlinePayment?.methods
+                  ? "Pague abaixo, com Pix ou cartão. O pedido é confirmado assim que o pagamento cair."
+                  : "Pague pelo botão abaixo. O pedido é confirmado assim que o pagamento cair."
                 : "A loja fala com você pelo WhatsApp para confirmar o pagamento e o frete.",
               "Preparamos o seu pedido.",
               pickup ? "Combinamos a retirada com você." : "Agendamos a entrega com você.",
@@ -128,7 +133,14 @@ export function OrderView({
 
           {canPayOnline ? (
             <div className="mt-5">
-              <PayNowButton code={order.code} token={token} totalLabel={formatPrice(order.totalCents)} />
+              <OnlinePayment
+                code={order.code}
+                token={token}
+                totalLabel={formatPrice(order.totalCents)}
+                methods={onlinePayment?.methods ?? null}
+                maxInstallments={onlinePayment?.maxInstallments ?? null}
+                helpHref={helpHref}
+              />
             </div>
           ) : null}
 
@@ -167,7 +179,14 @@ export function OrderView({
 
           {canPayOnline && !isNew ? (
             <div className="rounded-2xl border border-sky-mist bg-pale-blue p-4">
-              <PayNowButton code={order.code} token={token} totalLabel={formatPrice(order.totalCents)} />
+              <OnlinePayment
+                code={order.code}
+                token={token}
+                totalLabel={formatPrice(order.totalCents)}
+                methods={onlinePayment?.methods ?? null}
+                maxInstallments={onlinePayment?.maxInstallments ?? null}
+                helpHref={helpHref}
+              />
             </div>
           ) : null}
 

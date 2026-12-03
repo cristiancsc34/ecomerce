@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getOrderTracking } from "@/lib/orders/tracking";
-import { isOnlinePaymentEnabled } from "@/lib/payments/config";
+import { onlinePaymentOptions } from "@/lib/payments";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { OrderView } from "@/components/orders/order-tracking-view";
 import { TrackOrderForm } from "@/components/orders/track-order-form";
@@ -47,5 +47,5 @@ async function Tracking({ params, searchParams }: Pick<PageProps<"/pedido/[codig
     );
   }
   // ?novo=1 vem do checkout do site: mostra o aviso "Pedido enviado!" no topo.
-  return <OrderView order={order} token={token} isNew={sp.novo === "1"} onlinePayment={isOnlinePaymentEnabled()} />;
+  return <OrderView order={order} token={token} isNew={sp.novo === "1"} onlinePayment={onlinePaymentOptions()} />;
 }
