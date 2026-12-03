@@ -108,6 +108,11 @@ export function OnlinePayment({ code, token, totalLabel, methods, maxInstallment
   const epoch = useRef(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  /** Pedido de foco no título: o efeito abaixo roda depois de a tela nova entrar na página (não antes). */
+  const [focusTick, setFocusTick] = useState(0);
+  useEffect(() => {
+    if (focusTick > 0) headingRef.current?.focus();
+  }, [focusTick]);
 
   const apply = useCallback(
     (result: PaymentResult, opts: { focus?: boolean } = {}) => {
@@ -125,7 +130,7 @@ export function OnlinePayment({ code, token, totalLabel, methods, maxInstallment
       const active = document.activeElement;
       const focusWasHere = !active || active === document.body || Boolean(rootRef.current?.contains(active));
       if (opts.focus || (next.kind !== before.kind && before.kind !== "carregando" && focusWasHere)) {
-        requestAnimationFrame(() => headingRef.current?.focus());
+        setFocusTick((n) => n + 1);
       }
       return true;
     },
@@ -269,7 +274,7 @@ export function OnlinePayment({ code, token, totalLabel, methods, maxInstallment
     const next: View = { kind: "escolher", notice: "Já pagou? Não pague de novo: a confirmação pode levar alguns minutos e esta página avisa.", watch: true };
     viewRef.current = next;
     setView(next);
-    requestAnimationFrame(() => headingRef.current?.focus());
+    setFocusTick((n) => n + 1);
   }
 
   const help = helpHref ? (
