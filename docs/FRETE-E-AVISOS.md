@@ -24,8 +24,9 @@ Desligada até o dono configurar: [`FRETE-TRANSPORTADORAS.md`](FRETE-TRANSPORTAD
 - `shippingOptionsForCep(cep)` → lista para o cliente escolher (nome, valor ou `null` = a combinar, prazo, detalhes);
 - `quoteShipping(cep)` → a entrega mais barata que atende o CEP (`{ optionId, label, cents, prazoDias }`) ou `null`.
 
-O checkout e a função do pedido (`place_site_order`) são da sessão do checkout; ligar o frete neles é o próximo passo
-combinado entre as duas.
+O checkout e a função do pedido (`place_site_order`) já usam o frete: o cliente escolhe a forma de entrega e o banco
+confere se ela está ativa e atende o CEP, e grava o valor cadastrado pelo dono (sem escolha, “a combinar”) — migração
+`supabase/migrations/20261119000100_frete_e_pagamento_no_checkout.sql`.
 
 ## Avisos automáticos (e-mail e WhatsApp)
 
@@ -39,7 +40,7 @@ O painel só deixa ligar um canal com as chaves configuradas na Vercel (sempre s
 
 | Canal | Variáveis | Observação |
 | --- | --- | --- |
-| E-mail ([Resend](https://resend.com)) | `RESEND_API_KEY`, `EMAIL_FROM` (ex.: `Cuxões <pedidos@seudominio.com.br>`) | Verificar o domínio no Resend (SPF/DKIM). Grátis até 3.000/mês |
+| E-mail ([Resend](https://resend.com)) | `RESEND_API_KEY`, `EMAIL_FROM` (ex.: `AzConfort <pedidos@seudominio.com.br>`) | Verificar o domínio no Resend (SPF/DKIM). Grátis até 3.000/mês |
 | WhatsApp ([Cloud API da Meta](https://developers.facebook.com/docs/whatsapp/cloud-api)) | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, opcional `WHATSAPP_API_VERSION` (padrão `v23.0`) | Número verificado no Meta Business e **modelos aprovados** (abaixo) |
 | Rota agendada | `CRON_SECRET` | Sem ela, `/api/avisos` fica fechada (os avisos ainda saem logo após cada etapa) |
 
