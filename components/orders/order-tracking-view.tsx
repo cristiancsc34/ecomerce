@@ -15,6 +15,7 @@ import type { OrderTracking } from "@/lib/orders/tracking";
 import { buttonClasses, ButtonLink } from "@/components/ui/button";
 import { ChatIcon, CheckIcon, ClockIcon, TruckIcon } from "@/components/ui/icons";
 import { CopyOrderLink } from "@/components/orders/copy-order-link";
+import { PayNowButton } from "@/components/orders/pay-now-button";
 
 const dateTime = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
@@ -48,7 +49,19 @@ function storeWhatsapp(text: string): string | null {
  * O pedido como o cliente vê: aviso de pedido enviado (logo após a compra no site), etapas com o que acontece em cada
  * uma, entrega prevista (só a data que a loja agendou), histórico, itens e ajuda.
  */
-export function OrderView({ order, token, isNew = false }: { order: OrderTracking; token: string; isNew?: boolean }) {
+export function OrderView({
+  order,
+  token,
+  isNew = false,
+  onlinePayment = false,
+}: {
+  order: OrderTracking;
+  token: string;
+  isNew?: boolean;
+  /** Pagamento online ligado (lib/payments): mostra "Pagar agora" enquanto o pedido espera pagamento. */
+  onlinePayment?: boolean;
+}) {
+  const canPayOnline = onlinePayment && order.status === "recebido" && order.totalCents > 0;
   const steps = customerSteps(order.deliveryMethod);
   const off = order.status === "cancelado" || order.status === "devolucao_solicitada" || order.status === "devolvido";
   const finished = off || order.status === "entregue";
@@ -95,7 +108,9 @@ export function OrderView({ order, token, isNew = false }: { order: OrderTrackin
           <h3 className="mt-5 font-semibold">O que acontece agora</h3>
           <ol className="mt-2 space-y-2 text-sm">
             {[
-              "A loja fala com você pelo WhatsApp para confirmar o pagamento e o frete.",
+              canPayOnline
+                ? "Pague pelo botão abaixo. O pedido é confirmado assim que o pagamento cair."
+                : "A loja fala com você pelo WhatsApp para confirmar o pagamento e o frete.",
               "Preparamos o seu pedido.",
               pickup ? "Combinamos a retirada com você." : "Agendamos a entrega com você.",
             ].map((text, i) => (
@@ -110,6 +125,12 @@ export function OrderView({ order, token, isNew = false }: { order: OrderTrackin
               </li>
             ))}
           </ol>
+
+          {canPayOnline ? (
+            <div className="mt-5">
+              <PayNowButton code={order.code} token={token} totalLabel={formatPrice(order.totalCents)} />
+            </div>
+          ) : null}
 
           <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
             {confirmHref ? (
@@ -143,6 +164,12 @@ export function OrderView({ order, token, isNew = false }: { order: OrderTrackin
                 : `${order.customerFirstName ? `Olá, ${order.customerFirstName}! ` : ""}Veja abaixo em que etapa está o seu pedido e o que acontece em seguida.`}
             </p>
           </header>
+
+          {canPayOnline && !isNew ? (
+            <div className="rounded-2xl border border-sky-mist bg-pale-blue p-4">
+              <PayNowButton code={order.code} token={token} totalLabel={formatPrice(order.totalCents)} />
+            </div>
+          ) : null}
 
           {when && !finished ? (
             <div className="flex items-center gap-3 rounded-2xl border border-sky-mist bg-pale-blue p-4" data-testid="entrega-prevista">

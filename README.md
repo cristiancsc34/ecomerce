@@ -24,7 +24,7 @@ A especificação original está em [`SPEC-MVP-CUXOES.md`](SPEC-MVP-CUXOES.md) (
 | Pedidos e entregas (pós-compra) | ✅ Painel **Pedidos**: venda fechada no atendimento vira pedido, com etapas (pago, preparação, enviado/agendado, saiu para entrega, entregue, troca), aviso ao cliente no WhatsApp com um toque e página **Acompanhar pedido** para o cliente — [`docs/LOGISTICA.md`](docs/LOGISTICA.md) |
 | Fábrica e logística (Trama) | ✅ Pedido confirmado vai sozinho para o Trama, que reserva do estoque (expedição) ou abre a ordem de produção (fábrica); cada etapa (produção, entrega agendada, saiu, entregue, cancelado) volta por webhook para a página do cliente. Liga com `TRAMA_API_URL` e `TRAMA_API_KEY` — [`docs/INTEGRACAO-TRAMA.md`](docs/INTEGRACAO-TRAMA.md) |
 | Frete por CEP na sacola e no checkout | ✅ Formas de entrega cadastradas no painel (Entrega e avisos); o valor entra no pedido, conferido no banco. CEP sem forma cadastrada = “a combinar” |
-| Pagamento (Pix, cartão, boleto) | 🧱 O cliente escolhe a forma e ela fica no pedido; a cobrança online espera a API do banco Blue ([`docs/PAGAMENTO.md`](docs/PAGAMENTO.md)) |
+| Pagamento (Pix, cartão, boleto) | 🧱 Plugável por variável: manual (padrão), simulado (testes) ou Mercado Pago; Blue espera a API do banco ([`docs/PAGAMENTO.md`](docs/PAGAMENTO.md)) |
 | Estúdio de fotos e 3D no painel | ✅ Tudo na nuvem (Vercel), sem computador ligado — [`docs/ESTUDIO-IA.md`](docs/ESTUDIO-IA.md). Fotos do celular com limpeza de fundo pelo ChatGPT (~20 s), 4 fotos de catálogo recriadas por IA (~45 s, com conferência humana), nome e descrição lidos das fotos uma vez e guardados (“Aprimorar descrição”), 3D pela API do Tripo. |
 
 **Produtos de demonstração.** No modo demonstração, a vitrine mostra só os dois produtos reais cadastrados pelo
@@ -78,8 +78,8 @@ Copie [`.env.example`](.env.example) para `.env.local`.
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_API_VERSION` | **não** | Avisos de pedido pelo WhatsApp (API oficial da Meta) ([`docs/FRETE-E-AVISOS.md`](docs/FRETE-E-AVISOS.md)) |
 | `CRON_SECRET` | **não** | Protege as rotas agendadas `/api/avisos` e `/api/trama/sincronizar` ([`vercel.json`](vercel.json)) |
 | `MELHOR_ENVIO_TOKEN`, `MELHOR_ENVIO_CONTATO`, `FRETE_CEP_ORIGEM`, `MELHOR_ENVIO_AMBIENTE`, `MELHOR_ENVIO_SERVICOS` | **não** | Frete por transportadora (Melhor Envio), desligado sem token. Não estão no `.env.example`: o que pôr em cada uma está em [`docs/FRETE-TRANSPORTADORAS.md`](docs/FRETE-TRANSPORTADORAS.md) |
-| `PAYMENT_PROVIDER`, `PAYMENT_WEBHOOK_SECRET` | **não** | Pagamento online pelo banco Blue: o código já lê, mas a cobrança só liga quando a integração existir. Não configure ainda ([`docs/PAGAMENTO.md`](docs/PAGAMENTO.md)) |
-| `THREE_D_MODEL_*`, `PAYMENT_SECRET_KEY`, `EMAIL_PROVIDER`, `EMAIL_API_KEY` | não | Só reservadas no `.env.example` para integrações futuras; o código não lê. Não configure |
+| `PAYMENT_PROVIDER`, `MERCADOPAGO_*`, `PAYMENT_BLUE_*`, `PAYMENT_WEBHOOK_SECRET` | **não** | Pagamento online plugável: vazio = manual (como hoje), `simulado` (testes) ou `mercadopago`; `blue` espera a API do banco. Ver [`docs/PAGAMENTO.md`](docs/PAGAMENTO.md) |
+| `THREE_D_MODEL_*`, `EMAIL_PROVIDER`, `EMAIL_API_KEY` | não | Só reservadas no `.env.example` para integrações futuras; o código não lê. Não configure |
 
 `NEXT_PUBLIC_*` vai para o navegador: nunca coloque segredos com esse prefixo. Se um segredo vazar para o Git,
 revogue/rotacione a chave — apagar o commit não basta.
