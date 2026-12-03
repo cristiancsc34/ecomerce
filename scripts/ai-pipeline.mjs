@@ -272,19 +272,58 @@ export const DEFAULT_TRIPO_MODEL = "v3.1-20260211";
 const TRIPO_API = "https://openapi.tripo3d.ai/v3";
 const TRIPO_POLL_MS = 5000;
 
+/** Erro do Tripo com mensagem clara para o painel. `retryable`: falha passageira (rede, tempo, servidor fora). */
+function tripoError(message, retryable = false) {
+  const error = new Error(`Tripo: ${message}`.slice(0, 300));
+  error.retryable = retryable;
+  return error;
+}
+
+/** Erro de rede ou de tempo do fetch, em português (o padrão vem em inglês: "fetch failed", "aborted due to timeout"). */
+function networkError(e, what, limitMin) {
+  if (e?.name === "TimeoutError" || e?.name === "AbortError") return tripoError(`${what} não respondeu em ${limitMin} min. Tente de novo.`, true);
+  return tripoError(`não foi possível falar com o serviço (${what}). Confira a internet e tente de novo.`, true);
+}
+
+/** Mensagem de cada falha conhecida da API (sem repetir a chave nem dados da conta). */
+export function tripoFailureMessage(status, body) {
+  if (body?.code === 2010) return { message: "sem créditos no Tripo. Recarregue a conta.", retryable: false };
+  if (status === 401 || status === 403) return { message: "chave recusada. Confira a TRIPO_API_KEY na Vercel.", retryable: false };
+  if (status === 429) return { message: "muitas tarefas seguidas. Espere um pouco e tente de novo.", retryable: true };
+  if (status >= 500) return { message: `o serviço está com problema (erro ${status}). Tente de novo mais tarde.`, retryable: true };
+  return { message: body?.message ?? `erro ${status}`, retryable: false };
+}
+
 async function tripoRequest(apiKey, pathname, init = {}) {
-  const res = await fetch(`${TRIPO_API}${pathname}`, {
-    ...init,
-    headers: { Authorization: `Bearer ${apiKey}`, ...(init.headers ?? {}) },
-    signal: AbortSignal.timeout(2 * 60_000),
-  });
+  let res;
+  try {
+    res = await fetch(`${TRIPO_API}${pathname}`, {
+      ...init,
+      headers: { Authorization: `Bearer ${apiKey}`, ...(init.headers ?? {}) },
+      signal: AbortSignal.timeout(2 * 60_000),
+    });
+  } catch (e) {
+    throw networkError(e, "o Tripo", 2);
+  }
   const body = await res.json().catch(() => null);
   if (!res.ok || body?.code !== 0) {
-    const message = body?.code === 2010 ? "Sem créditos no Tripo. Recarregue a conta." : body?.message ?? `erro ${res.status}`;
-    throw new Error(`Tripo: ${message}`.slice(0, 300));
+    const { message, retryable } = tripoFailureMessage(res.status, body);
+    throw tripoError(message, retryable);
   }
   return body.data;
 }
+
+/** Situação final da tarefa no Tripo que não é sucesso, com o que fazer. */
+const TRIPO_TASK_FAILURES = {
+  failed: "a geração do 3D falhou. Tente de novo; se repetir, use fotos com o produto inteiro e fundo limpo.",
+  cancelled: "a tarefa foi cancelada no Tripo. Tente de novo.",
+  banned: "a foto foi recusada pela moderação do Tripo. Use outra foto do produto.",
+  expired: "a tarefa expirou no Tripo antes de terminar. Tente de novo.",
+  unknown: "o Tripo não reconheceu a tarefa. Tente de novo.",
+};
+
+/** Falhas seguidas toleradas ao acompanhar a tarefa (ela já gastou créditos: não desistir por um soluço da rede). */
+const TRIPO_POLL_RETRIES = 3;
 
 /**
  * Motor 3D do Tripo: envia o recorte (de preferência a foto de catálogo ¾),
@@ -328,18 +367,30 @@ export function tripoEngine(
 
       const started = Date.now();
       let task;
+      let failures = 0;
       for (;;) {
-        task = await tripoRequest(apiKey, `/tasks/${taskId}`);
-        if (task.status === "success") break;
-        if (task.status === "failed" || task.status === "cancelled") throw new Error(`Tripo: tarefa ${task.status}.`);
-        if (Date.now() - started > maxMs) throw new Error(`Tripo: o 3D passou de ${Math.round(maxMs / 60_000)} minutos. Tente de novo.`);
+        try {
+          task = await tripoRequest(apiKey, `/tasks/${taskId}`);
+          failures = 0;
+        } catch (e) {
+          if (!e?.retryable || ++failures >= TRIPO_POLL_RETRIES) throw e;
+          task = null;
+        }
+        if (task?.status === "success") break;
+        if (task && TRIPO_TASK_FAILURES[task.status]) throw tripoError(TRIPO_TASK_FAILURES[task.status]);
+        if (Date.now() - started > maxMs) throw tripoError(`o 3D passou de ${Math.round(maxMs / 60_000)} minutos. Tente de novo.`);
         await new Promise((r) => setTimeout(r, pollMs));
       }
 
       const url = task.output?.model_url;
-      if (!url) throw new Error("Tripo: a tarefa terminou sem arquivo 3D.");
-      const res = await fetch(url, { signal: AbortSignal.timeout(5 * 60_000) });
-      if (!res.ok) throw new Error(`Tripo: falha ao baixar o 3D (${res.status}).`);
+      if (!url) throw tripoError("a tarefa terminou sem arquivo 3D. Tente de novo.");
+      let res;
+      try {
+        res = await fetch(url, { signal: AbortSignal.timeout(5 * 60_000) });
+      } catch (e) {
+        throw networkError(e, "o download do 3D", 5);
+      }
+      if (!res.ok) throw tripoError(`falha ao baixar o 3D (erro ${res.status}). Tente de novo.`);
       const glb = path.join(dir, "modelo.glb");
       await writeFile(glb, Buffer.from(await res.arrayBuffer()));
       return {
