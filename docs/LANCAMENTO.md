@@ -7,25 +7,28 @@ como **Sensitive**.
 
 ## Atenção: merge na base é deploy de produção
 
-Desde 03/12/2026 a produção da Vercel publica a branch `claude/azconfort-loja-real` ([`INFRA.md`](INFRA.md)): **todo
+Desde 03/12/2026 a produção da Vercel publica a branch `claude/azconfort-loja-real` (registrado no PR #52, que atualiza
+o [`INFRA.md`](INFRA.md); até ele entrar, o `INFRA.md` da base ainda mostra a situação antiga): **todo
 merge na base vai direto para www.azconfort.com.br**. Por isso a ordem dos merges importa.
 
 Ordem sugerida (conferida em 03/12/2026):
 
-1. **#37 trava de indexação**, antes de publicar qualquer produto. Hoje o `robots.txt` do site libera o Google.
-2. **#47** (pendências da revisão) e **#48** (mensagens de erro do Tripo): não mudam nada que o cliente veja.
-3. **#46** botões Publicar e Tirar da loja no painel.
-4. **#41** frete só nas cidades atendidas. Antes, cadastrar no painel a forma de entrega com valor 0 (seção Logística):
+1. **#52** (docs da infraestrutura) e, logo depois, **#55** (este checklist): só documentação, sem risco para o site.
+   O #55 depende do #52 para não contradizer o `INFRA.md`.
+2. **#37 trava de indexação**, antes de publicar qualquer produto. Hoje o `robots.txt` do site libera o Google.
+3. **#47** (pendências da revisão) e **#48** (mensagens de erro do Tripo): não mudam nada que o cliente veja.
+4. **#46** botões Publicar e Tirar da loja no painel.
+5. **#41** frete só nas cidades atendidas. Antes, cadastrar no painel a forma de entrega com valor 0 (seção Logística):
    sem ela, cidade atendida continua com frete a combinar.
-5. **#39** importar produtos por planilha, depois do ok de preço e estoque na issue #43.
-6. **#38** vitrine de demonstração, depois do #37 e com a migração `20261202000100_vitrine_demo` aplicada no banco da
+6. **#39** importar produtos por planilha, depois do ok de preço e estoque na issue #43.
+7. **#38** vitrine de demonstração, depois do #37 e com a migração `20261202000100_vitrine_demo` aplicada no banco da
    produção. Sem a migração, nada muda na vitrine.
-7. **#40** pagamento plugável e, quando a homologação com a Blu passar, o **#54** (Blu).
-8. **#32** SEO e guias (espera a aprovação dos textos) e **#52** (docs da infraestrutura).
+8. **#40** pagamento plugável e, quando a homologação com a Blu passar, o **#54** (Blu).
+9. **#32** SEO e guias (espera a aprovação dos textos).
 
 ## 1. Já dá para fazer (dezembro)
 
-Já feito, segundo o [`INFRA.md`](INFRA.md) e o PR #54 (não conferi o banco daqui):
+Já feito, segundo o PR #52 (atualização do [`INFRA.md`](INFRA.md)) e o PR #54 (não conferi o banco daqui):
 
 - [x] `ADMIN_PIN` trocado (02/12) e produção publicando a base (03/12).
 - [x] Banco novo da produção (`sefoubkgoorqkaexbian`) com as migrações do tronco e a `20261202000200_pagamento_online`.
