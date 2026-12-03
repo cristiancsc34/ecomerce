@@ -52,6 +52,9 @@ export default defineConfig({
       CATALOG_SOURCE: "supabase",
       NEXT_PUBLIC_SITE_URL: `http://localhost:${PORT}`,
       NEXT_TELEMETRY_DISABLED: "1",
+      // Loja aberta para o Google, como no dia do lançamento (trava da issue #17): o teste do painel confere o JSON-LD
+      // do produto publicado. A loja fechada (padrão) é coberta pelos testes de unidade e pelo E2E da vitrine.
+      ALLOW_INDEXING: "true",
       // Sem IA na nuvem: o teste confere a fila esperando, sem gastar APIs pagas.
       AI_CLOUD: "0",
       // Busca de CEP simulada (tests/e2e-supabase/viacep-falso.mjs): nenhum teste chama o ViaCEP de verdade.
