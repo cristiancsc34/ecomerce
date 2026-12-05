@@ -3,9 +3,12 @@ import { catalogSource } from "@/config/site";
 import { createPublicSupabaseClient } from "@/lib/supabase/public";
 import { selectCategoriesWithFallback } from "./category-columns";
 import { DEMO_CATEGORIES, DEMO_PRODUCTS } from "./demo-data";
+import { toShowcase, withRepositoryShowcase, withShowcaseCategory } from "./showcase";
 import { devExamplesEnabled, withDevExamples } from "./dev-examples";
 import { mapCategory, mapProduct, PUBLIC_PRODUCT_COLUMNS, type CategoryRow, type ProductRow } from "./mappers";
 import type { Category, Product } from "./types";
+
+export { toShowcase } from "./showcase";
 
 /** Fonte de dados da vitrine. Retorna apenas o que pode ser exibido ao público. */
 export interface CatalogRepository {
@@ -29,21 +32,6 @@ const demoRepository: CatalogRepository = {
 };
 
 /**
- * Produto de demonstração do catálogo real (issue #29): aparece na vitrine só
- * para apresentar a loja. O preço que estiver no banco nunca sai daqui (nem
- * para a tela, nem para o assistente, nem para a sacola).
- */
-export function toShowcase(product: Product): Product {
-  return {
-    ...product,
-    showcaseOnly: true,
-    priceCents: null,
-    compareAtPriceCents: null,
-    variants: product.variants.map((v) => ({ ...v, priceCents: null })),
-  };
-}
-
-/**
  * Publicados e reais, mais os de demonstração em rascunho (vitrine de
  * demonstração, issue #29). O RLS do banco decide o que o visitante lê: sem a
  * migração `vitrine_demo`, os de demonstração simplesmente não voltam.
@@ -62,7 +50,9 @@ const supabaseRepository: CatalogRepository = {
       .order("published_at", { ascending: false, nullsFirst: false })
       .limit(500);
     if (error) throw new Error(`Falha ao carregar o catálogo: ${error.message}`);
-    return ((data ?? []) as unknown as ProductRow[]).map(mapProduct).map((p) => (p.isDemo ? toShowcase(p) : p));
+    const products = ((data ?? []) as unknown as ProductRow[]).map(mapProduct).map((p) => (p.isDemo ? toShowcase(p) : p));
+    // Poltrona Azul e Cadeira Cinza do repositório, até o primeiro produto real ser publicado.
+    return withRepositoryShowcase(products, await supabaseRepository.listCategories());
   },
   async listCategories() {
     const supabase = createPublicSupabaseClient();
@@ -73,7 +63,7 @@ const supabaseRepository: CatalogRepository = {
       supabase.from("categories").select(columns).order("sort_order").order("name"),
     );
     if (error) throw new Error(`Falha ao carregar categorias: ${error.message}`);
-    return ((data ?? []) as unknown as CategoryRow[]).map(mapCategory);
+    return withShowcaseCategory(((data ?? []) as unknown as CategoryRow[]).map(mapCategory));
   },
 };
 

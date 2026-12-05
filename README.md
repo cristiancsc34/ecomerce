@@ -30,6 +30,9 @@ A especificação original está em [`SPEC-MVP-CUXOES.md`](SPEC-MVP-CUXOES.md) (
 **Produtos de demonstração.** No modo demonstração, a vitrine mostra só os dois produtos reais cadastrados pelo
 estúdio, Poltrona Azul Estrutura Clara e Cadeira Cinza Trama ([`lib/catalog/demo-data.ts`](lib/catalog/demo-data.ts)),
 sem preço, medidas nem materiais (ainda não confirmados); continuam marcados como demonstração e não podem ser pedidos.
+Com o banco ligado, os dois também aparecem na loja de verdade como vitrine (selo “Demonstração”, sem preço, sem
+sacola, fora do Google) enquanto nenhum produto real estiver publicado: o primeiro produto real publicado tira os dois
+sozinho ([`lib/catalog/showcase.ts`](lib/catalog/showcase.ts)).
 Os produtos “Nuvem Essencial”, “Brisa Premium” e “Sereno Híbrido” existem só em [`supabase/seed.sql`](supabase/seed.sql):
 são placeholders da primeira versão (preço, firmeza e altura ilustrativos; materiais/garantia/cuidados vazios de
 propósito), ficam em rascunho e o banco impede que sejam publicados.
