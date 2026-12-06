@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { brand, hasAnyContact } from "@/config/brand";
 import { cart, useCartItems } from "@/lib/cart/store";
 import { lookupCepPublicAction, placeOrderAction } from "@/lib/orders/checkout-actions";
@@ -107,6 +107,69 @@ export function CheckoutView({ enabled }: { enabled: boolean }) {
   const [cepLoading, setCepLoading] = useState(false);
   const submitting = useRef(false);
   const shippingState = useShippingOptions(deliveryMethod === "entrega_propria" ? address.cep : "");
+  // Último CEP consultado e número da consulta (uma resposta antiga nunca sobrescreve a mais nova).
+  const lastLookup = useRef<string | null>(null);
+  const lookupId = useRef(0);
+
+  /**
+   * Preenche rua, bairro, cidade e UF a partir do CEP. Roda sozinha quando o CEP fica completo
+   * (digitado, colado ou vindo da sacola); o botão "Buscar" só serve para tentar de novo.
+   */
+  async function findCep(cepValue = address.cep, { moveFocus = true, force = false } = {}) {
+    const digits = cepValue.replace(/\D/g, "");
+    if (digits.length !== 8) {
+      setCepStatus({ text: "Digite o CEP com 8 números.", tone: "danger" });
+      return;
+    }
+    if (!force && lastLookup.current === digits) return;
+    lastLookup.current = digits;
+    const id = ++lookupId.current;
+    setCepLoading(true);
+    setCepStatus({ text: "Buscando endereço…", tone: "muted" });
+    try {
+      rememberCep(digits);
+      const r = await lookupCepPublicAction(digits);
+      if (id !== lookupId.current) return;
+      if (!r.ok) {
+        // Deixa tentar de novo pelo botão ou digitando o mesmo CEP.
+        lastLookup.current = null;
+        setCepStatus({ text: r.error, tone: "danger" });
+        return;
+      }
+      // CEP novo: o endereço anterior (de outro CEP) não vale mais.
+      setAddress((a) => ({ ...a, rua: r.data.rua, bairro: r.data.bairro, cidade: r.data.cidade, uf: r.data.uf }));
+      setErrors((e) => {
+        const next = { ...e };
+        for (const k of ["address.cep", "address.rua", "address.bairro", "address.cidade", "address.uf"]) delete next[k];
+        return next;
+      });
+      // Cidades com CEP único não têm rua no cadastro: aí o cliente informa a rua.
+      const missingStreet = !r.data.rua;
+      setCepStatus({
+        text: missingStreet
+          ? "Cidade encontrada pelo CEP. Informe a rua e o número."
+          : "Endereço preenchido pelo CEP. Confira e informe o número.",
+        tone: "muted",
+      });
+      if (moveFocus) document.getElementById(fieldId(missingStreet ? "address.rua" : "address.numero"))?.focus();
+    } catch {
+      if (id !== lookupId.current) return;
+      lastLookup.current = null;
+      setCepStatus({ text: "Não foi possível buscar o CEP agora. Preencha o endereço à mão.", tone: "danger" });
+    } finally {
+      if (id === lookupId.current) setCepLoading(false);
+    }
+  }
+
+  // CEP que já veio da sacola: preenche o endereço ao abrir a página, sem tirar o foco de onde o cliente está.
+  useEffect(() => {
+    if (!hydrated || deliveryMethod !== "entrega_propria") return;
+    if (address.cep.replace(/\D/g, "").length !== 8 || address.rua) return;
+    const t = setTimeout(() => void findCep(address.cep, { moveFocus: false }), 0);
+    return () => clearTimeout(t);
+    // Só quando a página fica pronta ou a forma de entrega muda.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, deliveryMethod]);
 
   if (!enabled) {
     return (
@@ -182,42 +245,6 @@ export function CheckoutView({ enabled }: { enabled: boolean }) {
       delete next[key];
       return next;
     });
-
-  async function findCep() {
-    const digits = address.cep.replace(/\D/g, "");
-    if (digits.length !== 8) {
-      setCepStatus({ text: "Digite o CEP com 8 números.", tone: "danger" });
-      return;
-    }
-    setCepLoading(true);
-    setCepStatus({ text: "Buscando endereço…", tone: "muted" });
-    try {
-      rememberCep(digits);
-      const r = await lookupCepPublicAction(digits);
-      if (!r.ok) {
-        setCepStatus({ text: r.error, tone: "danger" });
-        return;
-      }
-      setAddress((a) => ({
-        ...a,
-        rua: r.data.rua || a.rua,
-        bairro: r.data.bairro || a.bairro,
-        cidade: r.data.cidade || a.cidade,
-        uf: r.data.uf || a.uf,
-      }));
-      setErrors((e) => {
-        const next = { ...e };
-        for (const k of ["address.cep", "address.rua", "address.bairro", "address.cidade", "address.uf"]) delete next[k];
-        return next;
-      });
-      setCepStatus({ text: "Endereço encontrado. Confira e informe o número.", tone: "muted" });
-      document.getElementById(fieldId("address.numero"))?.focus();
-    } catch {
-      setCepStatus({ text: "Não foi possível buscar o CEP agora. Preencha o endereço à mão.", tone: "danger" });
-    } finally {
-      setCepLoading(false);
-    }
-  }
 
   function showErrors(next: Errors, message: string) {
     setErrors(next);
@@ -422,14 +449,17 @@ export function CheckoutView({ enabled }: { enabled: boolean }) {
                       name="cep"
                       value={address.cep}
                       onChange={(e) => {
-                        setAddr("cep")(formatCep(e.target.value));
+                        const value = formatCep(e.target.value);
+                        setAddr("cep")(value);
                         setCepStatus(null);
+                        // CEP completo (digitado ou colado): busca o endereço na hora.
+                        if (value.replace(/\D/g, "").length === 8) void findCep(value);
                       }}
                       onKeyDown={(e) => {
                         // Enter no CEP busca o endereço em vez de enviar o pedido.
                         if (e.key === "Enter") {
                           e.preventDefault();
-                          void findCep();
+                          void findCep(address.cep, { force: true });
                         }
                       }}
                       inputMode="numeric"
@@ -445,7 +475,7 @@ export function CheckoutView({ enabled }: { enabled: boolean }) {
                       className={controlClasses}
                     />
                   </div>
-                  <Button type="button" variant="secondary" onClick={() => void findCep()} loading={cepLoading} loadingLabel="Buscando…">
+                  <Button type="button" variant="secondary" onClick={() => void findCep(address.cep, { force: true })} loading={cepLoading} loadingLabel="Buscando…">
                     Buscar<span className="sr-only"> endereço pelo CEP</span>
                   </Button>
                 </div>
