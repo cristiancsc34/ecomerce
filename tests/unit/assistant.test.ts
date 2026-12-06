@@ -107,6 +107,14 @@ describe("assistente: trava contra números e promessas inventadas", () => {
     }
   });
 
+  it("prazos legais de troca do FAQ não liberam prazo de entrega inventado", () => {
+    for (const checkoutEnabled of [false, true]) {
+      const base = buildKnowledge(DEMO_PRODUCTS, { checkoutEnabled });
+      expect(base).not.toMatch(/\b7 dias\b|\b90 dias\b/);
+      expect(checkAnswer("Entregamos em 7 dias úteis.", base).ok).toBe(false);
+    }
+  });
+
   it("bloqueia promessa comercial afirmativa, mas aceita a negativa honesta", () => {
     expect(checkAnswer("Hoje tem frete grátis para todo o Brasil!", knowledge).ok).toBe(false);
     expect(checkAnswer("Use o cupom BEMVINDO para ganhar desconto.", knowledge).ok).toBe(false);

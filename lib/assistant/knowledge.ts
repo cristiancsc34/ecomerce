@@ -1,5 +1,5 @@
 import { brand, whatsappHref } from "@/config/brand";
-import { STORE_FAQ } from "@/content/faq";
+import { storeFaq } from "@/content/faq";
 import { formatPrice } from "@/lib/catalog/money";
 import { availability, fromPriceCents, imageMedia, model3d, primaryImage, sortedVariants } from "@/lib/catalog/product-helpers";
 import { FIRMNESS_LABELS, type Product } from "@/lib/catalog/types";
@@ -96,16 +96,25 @@ function contactLines(): string[] {
 }
 
 /** Texto completo da base, estável entre requisições enquanto o catálogo não muda. */
-export function buildKnowledge(products: Product[]): string {
+export function buildKnowledge(products: Product[], { checkoutEnabled = false }: { checkoutEnabled?: boolean } = {}): string {
   const sorted = [...products].sort((a, b) => a.slug.localeCompare(b.slug));
   return [
     `# Loja ${brand.name}`,
     "",
     "## Como comprar hoje",
-    "- A compra online (pagamento no site) ainda está em preparação. A pessoa já pode escolher os produtos e montar a sacola.",
-    "- Produto sem preço definido ainda não pode ir para a sacola.",
-    "- Para fechar o pedido, a pessoa fala com o atendimento.",
-    "- Frete e prazo de entrega: calculados pelo CEP quando a compra online for ativada. Não existe valor nem prazo para informar agora.",
+    ...(checkoutEnabled
+      ? [
+          "- A compra pelo site está ativa: sacola, \"Finalizar compra\", dados, forma de entrega e forma de pagamento (Pix, cartão ou boleto). Sem criar conta.",
+          "- Nada é cobrado ao enviar o pedido: a loja confere, fala com a pessoa pelo WhatsApp e envia a cobrança.",
+          "- Produto sem preço definido ainda não pode ir para a sacola.",
+          "- Frete e prazo: aparecem pelo CEP na sacola e na finalização. Não informe valores nem prazos por conta própria.",
+        ]
+      : [
+          "- A compra online (pagamento no site) ainda está em preparação. A pessoa já pode escolher os produtos e montar a sacola.",
+          "- Produto sem preço definido ainda não pode ir para a sacola.",
+          "- Para fechar o pedido, a pessoa fala com o atendimento.",
+          "- Frete e prazo de entrega: calculados pelo CEP quando a compra online for ativada. Não existe valor nem prazo para informar agora.",
+        ]),
     "- Trocas e devoluções: página /politicas/trocas-e-devolucoes. Entrega: página /politicas/entrega.",
     "",
     "## Atendimento humano",
@@ -115,7 +124,12 @@ export function buildKnowledge(products: Product[]): string {
     ...(sorted.length ? sorted.map(productKnowledge) : ["Nenhum produto publicado no momento."]),
     "",
     "## Perguntas frequentes",
-    ...STORE_FAQ.map((f) => `- ${f.question} ${f.answer}`),
+    // Respostas com números (ex.: os prazos legais de troca) ficam de fora: a trava contra números inventados
+    // aceita qualquer número que esteja na base, e "7 dias" de desistência viraria "entrega em 7 dias".
+    // Para trocas, o assistente indica a página de políticas (listada acima).
+    ...storeFaq({ checkoutEnabled })
+      .filter((f) => !/\d/.test(f.answer))
+      .map((f) => `- ${f.question} ${f.answer}`),
   ].join("\n");
 }
 

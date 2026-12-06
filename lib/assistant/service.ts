@@ -2,6 +2,7 @@ import "server-only";
 import type Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
+import { siteCheckoutEnabled } from "@/config/site";
 import { fromPriceCents, model3d } from "@/lib/catalog/product-helpers";
 import type { Product } from "@/lib/catalog/types";
 import { checkAnswer, SAFE_FALLBACK_ANSWER } from "./guard";
@@ -137,7 +138,7 @@ export async function askAssistant({
   /** Produto da página aberta (vem da URL; só vale se existir no catálogo). */
   viewingSlug?: string;
 }): Promise<AssistantReply> {
-  const knowledge = buildKnowledge(catalog);
+  const knowledge = buildKnowledge(catalog, { checkoutEnabled: siteCheckoutEnabled() });
   const bySlug = new Map(catalog.map((p) => [p.slug, p]));
   const slugs = [...bySlug.keys()].sort();
   const viewing = viewingSlug ? bySlug.get(viewingSlug) : undefined;

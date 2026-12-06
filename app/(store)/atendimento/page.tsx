@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { brand, hasAnyContact, whatsappHref } from "@/config/brand";
-import { STORE_FAQ } from "@/content/faq";
+import { siteCheckoutEnabled } from "@/config/site";
+import { storeFaq } from "@/content/faq";
 import { FaqList } from "@/components/ui/faq-list";
 import { ChatIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
@@ -15,14 +16,16 @@ export const metadata: Metadata = {
 export default function SupportPage() {
   const { contact } = brand;
   const wa = contact.whatsapp ? whatsappHref(contact.whatsapp) : null;
+  const checkoutEnabled = siteCheckoutEnabled();
 
   return (
     <div className="container-page py-8 sm:py-10">
       <header className="max-w-3xl">
         <h1 className="text-3xl font-bold sm:text-4xl">Atendimento</h1>
         <p className="mt-3 text-lg text-ink/85">
-          Tire dúvidas sobre medidas, cores e disponibilidade. Enquanto a compra online não está ativa, é por aqui que
-          você compra.
+          {checkoutEnabled
+            ? "Tire dúvidas sobre medidas, entrega e pagamento, ou acompanhe o seu pedido."
+            : "Tire dúvidas sobre medidas, cores e disponibilidade. Enquanto a compra online não está ativa, é por aqui que você compra."}
         </p>
       </header>
 
@@ -97,7 +100,7 @@ export default function SupportPage() {
           <h2 id="faq-atendimento-titulo" className="mb-4 text-2xl font-bold">
             Perguntas frequentes
           </h2>
-          <FaqList items={STORE_FAQ} />
+          <FaqList items={storeFaq({ checkoutEnabled })} />
         </section>
       </div>
     </div>

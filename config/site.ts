@@ -32,6 +32,11 @@ export function catalogSource(): CatalogSource {
   return isSupabaseConfigured() ? "supabase" : "demo";
 }
 
+/** A compra pelo site está ativa: precisa do banco (Supabase) e do catálogo real. */
+export function siteCheckoutEnabled(): boolean {
+  return isSupabaseConfigured() && catalogSource() === "supabase";
+}
+
 export function isDemoMode(): boolean {
   return catalogSource() === "demo";
 }
