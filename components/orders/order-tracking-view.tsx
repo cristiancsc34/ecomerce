@@ -47,8 +47,21 @@ function storeWhatsapp(text: string): string | null {
 /**
  * O pedido como o cliente vê: aviso de pedido enviado (logo após a compra no site), etapas com o que acontece em cada
  * uma, entrega prevista (só a data que a loja agendou), histórico, itens e ajuda.
+ *
+ * `demo`: pedido da compra de demonstração (vitrine temporária, config/demonstracao.ts). A mesma tela, sem nenhum
+ * valor, sem link para copiar e sem mensagem pronta de WhatsApp (o pedido não existe na loja).
  */
-export function OrderView({ order, token, isNew = false }: { order: OrderTracking; token: string; isNew?: boolean }) {
+export function OrderView({
+  order,
+  token,
+  isNew = false,
+  demo = false,
+}: {
+  order: OrderTracking;
+  token: string;
+  isNew?: boolean;
+  demo?: boolean;
+}) {
   const steps = customerSteps(order.deliveryMethod);
   const off = order.status === "cancelado" || order.status === "devolucao_solicitada" || order.status === "devolvido";
   const finished = off || order.status === "entregue";
@@ -62,10 +75,11 @@ export function OrderView({ order, token, isNew = false }: { order: OrderTrackin
   const StatusHeading = isNew ? "h2" : "h1";
 
   const path = `/pedido/${encodeURIComponent(order.code)}?t=${token}`;
-  const link = trackingLink(siteUrl(), order.code, token);
-  const confirmHref = storeWhatsapp(`Olá! Acabei de fazer o pedido ${order.code} pelo site.\n${link}`);
-  const changeHref = storeWhatsapp(`Olá! Preciso mudar algo no pedido ${order.code}.\n${link}`);
-  const helpHref = storeWhatsapp(`Olá! Tenho uma dúvida sobre o pedido ${order.code}.\n${link}`);
+  // Demonstração: o pedido não existe na loja, então não há link para mandar.
+  const link = demo ? "" : trackingLink(siteUrl(), order.code, token);
+  const confirmHref = demo ? null : storeWhatsapp(`Olá! Acabei de fazer o pedido ${order.code} pelo site.\n${link}`);
+  const changeHref = demo ? null : storeWhatsapp(`Olá! Preciso mudar algo no pedido ${order.code}.\n${link}`);
+  const helpHref = demo ? null : storeWhatsapp(`Olá! Tenho uma dúvida sobre o pedido ${order.code}.\n${link}`);
   const when = order.scheduledDate
     ? `${formatDeliveryDate(order.scheduledDate)}${order.scheduledWindow ? `, ${order.scheduledWindow}` : ""}`
     : null;
@@ -84,10 +98,19 @@ export function OrderView({ order, token, isNew = false }: { order: OrderTrackin
             </span>
             <div className="min-w-0">
               <h1 id="pedido-enviado" className="text-2xl font-bold text-deep-fjord sm:text-3xl">
-                Pedido enviado!
+                {demo ? "Pedido de demonstração enviado!" : "Pedido enviado!"}
               </h1>
               <p className="mt-1 text-ink">
-                O número do seu pedido é <strong className="whitespace-nowrap">{order.code}</strong>.
+                {demo ? (
+                  <>
+                    Numa compra de verdade, aqui aparece o número do pedido. Este é o <strong>{order.code}</strong>: nada foi
+                    registrado na loja.
+                  </>
+                ) : (
+                  <>
+                    O número do seu pedido é <strong className="whitespace-nowrap">{order.code}</strong>.
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -111,20 +134,24 @@ export function OrderView({ order, token, isNew = false }: { order: OrderTrackin
             ))}
           </ol>
 
-          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
-            {confirmHref ? (
-              <a href={confirmHref} target="_blank" rel="noopener noreferrer" className={buttonClasses()}>
-                <ChatIcon className="h-5 w-5" /> Confirmar pelo WhatsApp
-              </a>
-            ) : (
-              <ButtonLink href="/atendimento">Ver canais de atendimento</ButtonLink>
-            )}
-            <CopyOrderLink path={path} />
-          </div>
-          <p className="mt-3 text-sm text-ink">
-            <strong>Guarde o link desta página:</strong> é por ele que você acompanha o pedido. Você também pode consultar
-            com o número do pedido e o celular em “Acompanhar pedido”, no rodapé da loja.
-          </p>
+          {demo ? null : (
+            <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
+              {confirmHref ? (
+                <a href={confirmHref} target="_blank" rel="noopener noreferrer" className={buttonClasses()}>
+                  <ChatIcon className="h-5 w-5" /> Confirmar pelo WhatsApp
+                </a>
+              ) : (
+                <ButtonLink href="/atendimento">Ver canais de atendimento</ButtonLink>
+              )}
+              <CopyOrderLink path={path} />
+            </div>
+          )}
+          {demo ? null : (
+            <p className="mt-3 text-sm text-ink">
+              <strong>Guarde o link desta página:</strong> é por ele que você acompanha o pedido. Você também pode consultar
+              com o número do pedido e o celular em “Acompanhar pedido”, no rodapé da loja.
+            </p>
+          )}
         </section>
       ) : null}
 
@@ -307,27 +334,34 @@ export function OrderView({ order, token, isNew = false }: { order: OrderTrackin
                     {i.quantity}× {i.name}
                     {i.variantName ? <span className="text-muted"> · {i.variantName}</span> : null}
                   </span>
-                  <span className="shrink-0">{formatPrice(i.unitPriceCents * i.quantity)}</span>
+                  {demo ? null : <span className="shrink-0">{formatPrice(i.unitPriceCents * i.quantity)}</span>}
                 </li>
               ))}
             </ul>
-            <dl className="mt-2 space-y-1 border-t border-line pt-2 text-sm">
-              <div className="flex justify-between">
-                <dt className="text-muted">Frete</dt>
-                <dd>{order.shippingCents === null ? "A combinar" : order.shippingCents === 0 ? "Sem custo" : formatPrice(order.shippingCents)}</dd>
-              </div>
-              {order.discountCents ? (
-                <div className="flex justify-between">
-                  <dt className="text-muted">Desconto</dt>
-                  <dd>− {formatPrice(order.discountCents)}</dd>
-                </div>
-              ) : null}
-              <div className="flex justify-between text-base font-bold">
-                <dt>Total</dt>
-                <dd>{formatPrice(order.totalCents)}</dd>
-              </div>
-            </dl>
-            {order.shippingCents === null ? <p className="mt-2 text-xs text-muted">O total ainda não inclui o frete, que a loja confirma com você.</p> : null}
+            {/* Demonstração: sem preço de propósito, então nenhum valor (nunca um número inventado). */}
+            {demo ? (
+              <p className="mt-2 border-t border-line pt-2 text-sm text-muted">Demonstração: sem preço e sem cobrança.</p>
+            ) : (
+              <>
+                <dl className="mt-2 space-y-1 border-t border-line pt-2 text-sm">
+                  <div className="flex justify-between">
+                    <dt className="text-muted">Frete</dt>
+                    <dd>{order.shippingCents === null ? "A combinar" : order.shippingCents === 0 ? "Sem custo" : formatPrice(order.shippingCents)}</dd>
+                  </div>
+                  {order.discountCents ? (
+                    <div className="flex justify-between">
+                      <dt className="text-muted">Desconto</dt>
+                      <dd>− {formatPrice(order.discountCents)}</dd>
+                    </div>
+                  ) : null}
+                  <div className="flex justify-between text-base font-bold">
+                    <dt>Total</dt>
+                    <dd>{formatPrice(order.totalCents)}</dd>
+                  </div>
+                </dl>
+                {order.shippingCents === null ? <p className="mt-2 text-xs text-muted">O total ainda não inclui o frete, que a loja confirma com você.</p> : null}
+              </>
+            )}
           </section>
           <section aria-labelledby="ajuda-pedido" className="rounded-2xl border border-line bg-white p-4 text-sm">
             <h2 id="ajuda-pedido" className="font-bold">
@@ -342,7 +376,7 @@ export function OrderView({ order, token, isNew = false }: { order: OrderTrackin
               ) : (
                 <ButtonLink href="/atendimento">Ver canais de atendimento</ButtonLink>
               )}
-              {!isNew ? <CopyOrderLink path={path} /> : null}
+              {!isNew && !demo ? <CopyOrderLink path={path} /> : null}
               <Link href="/politicas/trocas-e-devolucoes" className="link">
                 Trocas e devoluções
               </Link>

@@ -71,6 +71,10 @@ export function productKnowledge(product: Product): string {
     `- Código (slug): ${product.slug}`,
     `- Página: /produtos/${product.slug}`,
     `- Categoria: ${product.category?.name ?? "sem categoria"}`,
+    // Vitrine de demonstração (config/demonstracao.ts): o assistente não pode tratar como produto à venda.
+    product.demoCheckout
+      ? "- Situação: PRODUTO DE DEMONSTRAÇÃO, não está à venda. Serve só para mostrar como a compra pelo site funciona (sacola, entrega, pagamento e acompanhamento), sem preço, sem cobrança e sem registrar pedido."
+      : null,
     `- Preço: ${priceLine(product)}`,
     `- Estoque: ${stockLine(product)}`,
     `- Fotos: ${photos} foto(s) de catálogo${photos >= 4 ? " (frente, ¾, lado e costas)" : ""}, recriadas a partir de fotos reais e conferidas pela equipe`,

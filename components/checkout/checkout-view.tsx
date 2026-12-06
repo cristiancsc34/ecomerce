@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { brand, hasAnyContact } from "@/config/brand";
 import { cart, useCartItems } from "@/lib/cart/store";
+import { newDemoOrder, saveDemoOrder } from "@/lib/demonstracao/pedido";
 import { lookupCepPublicAction, placeOrderAction } from "@/lib/orders/checkout-actions";
 import { formatPhone } from "@/lib/orders/status";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -86,7 +87,10 @@ export function CheckoutView({ enabled }: { enabled: boolean }) {
   const hydrated = useHydrated();
   const items = useCartItems();
   const router = useRouter();
-  const { state, inSync, refresh } = useCartQuote(items, enabled && hydrated);
+  // A sacola é conferida mesmo sem a compra ativa: só com o produto da vitrine de demonstração, ela segue para a compra
+  // de demonstração (config/demonstracao.ts), que não grava nada.
+  const { state, inSync, refresh } = useCartQuote(items, hydrated);
+  const demo = state.status === "ready" && state.quote.demoCheckout;
 
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -116,9 +120,20 @@ export function CheckoutView({ enabled }: { enabled: boolean }) {
   const quoteItems = state.status === "ready" && inSync ? state.quote.normalizedItems : [];
   // Sobe quando o servidor avisa que o frete mudou: calcula de novo para mostrar o valor atual.
   const [shippingVersion, setShippingVersion] = useState(0);
-  const shippingState = useShippingOptions(deliveryMethod === "entrega_propria" ? address.cep : "", quoteItems, shippingVersion);
+  const shippingState = useShippingOptions(deliveryMethod === "entrega_propria" ? address.cep : "", quoteItems, shippingVersion, demo);
 
-  if (!enabled) {
+  if (placed) {
+    return (
+      <Notice tone="success" role="status" title={demo ? "Pedido de demonstração enviado!" : "Pedido enviado!"}>
+        Abrindo a página do seu pedido…
+      </Notice>
+    );
+  }
+
+  if (!hydrated) return <CheckoutSkeleton />;
+
+  // Sem a compra ativa (e fora da demonstração), orienta a falar com o atendimento. Sacola vazia cai no aviso abaixo.
+  if (!enabled && items.length && state.status !== "loading" && !demo) {
     return (
       <Notice tone="info" title="A compra pelo site ainda não está ativa">
         <p>
@@ -136,16 +151,6 @@ export function CheckoutView({ enabled }: { enabled: boolean }) {
       </Notice>
     );
   }
-
-  if (placed) {
-    return (
-      <Notice tone="success" role="status" title="Pedido enviado!">
-        Abrindo a página do seu pedido…
-      </Notice>
-    );
-  }
-
-  if (!hydrated) return <CheckoutSkeleton />;
 
   if (!items.length) {
     return (
@@ -181,7 +186,7 @@ export function CheckoutView({ enabled }: { enabled: boolean }) {
   // Usa a opção da lista atual (valor recalculado), não a guardada no clique.
   const chosenShipping =
     (entrega && shipping && shippingState.status === "done" && shippingState.options.find((o) => o.id === shipping.id)) || null;
-  const blockedByDemo = quote.hasDemoItems;
+  const blockedByDemo = quote.hasDemoItems && !demo;
   const canSubmit = inSync && !blockedByDemo && quote.lines.length > 0;
 
   const err = (key: string) => errors[key];
@@ -292,7 +297,8 @@ export function CheckoutView({ enabled }: { enabled: boolean }) {
       deliveryMethod,
       address: entrega ? address : EMPTY_ADDRESS,
       // Forma da loja: id do banco. Transportadora: o serviço cotado (o servidor cota de novo e o banco confere).
-      shippingOptionId: chosenShipping && !chosenShipping.carrier ? chosenShipping.id : null,
+      // Demonstração: as formas de exemplo não existem no banco.
+      shippingOptionId: chosenShipping && !chosenShipping.carrier && !demo ? chosenShipping.id : null,
       carrierServiceId: chosenShipping?.carrier?.serviceId ?? null,
       carrierExpectedCents: chosenShipping?.carrier ? chosenShipping.priceCents : null,
       paymentMethod: paymentMethod ?? ("" as SitePaymentMethod),
@@ -320,6 +326,23 @@ export function CheckoutView({ enabled }: { enabled: boolean }) {
     }
     if (Object.keys(local).length) {
       showErrors(local);
+      return;
+    }
+
+    if (demo) {
+      // Compra de demonstração: nada vai para a loja. Guarda nesta aba só o que a página do pedido mostra.
+      saveDemoOrder(
+        newDemoOrder({
+          firstName: customerName.trim().split(/\s+/)[0] ?? "",
+          deliveryMethod: !entrega ? "retirada" : chosenShipping?.method === "transportadora" ? "transportadora" : "entrega_propria",
+          place: entrega ? { bairro: address.bairro.trim(), cidade: address.cidade.trim(), uf: address.uf.trim() } : { bairro: "", cidade: "", uf: "" },
+          paymentMethod: paymentMethod!,
+          items: quote.lines.map((l) => ({ name: l.name, variantName: l.variantName, quantity: l.quantity })),
+        }),
+      );
+      setPlaced(true);
+      cart.clear();
+      router.push("/demonstracao/pedido");
       return;
     }
 
@@ -421,7 +444,12 @@ export function CheckoutView({ enabled }: { enabled: boolean }) {
             </div>
           </Notice>
         ) : null}
-        {blockedByDemo ? (
+        {demo ? (
+          <Notice tone="demo" title="Compra de demonstração">
+            Preencha para ver como a compra pelo site funciona. Nada é cobrado, nenhum pedido é registrado e a loja não
+            guarda os seus dados.
+          </Notice>
+        ) : blockedByDemo ? (
           <Notice tone="demo" title="Produtos de demonstração">
             Os produtos de demonstração servem só para testar a loja e não podem ser pedidos.
           </Notice>
@@ -725,8 +753,9 @@ export function CheckoutView({ enabled }: { enabled: boolean }) {
             <FieldError id={`${fieldId("paymentMethod")}-error`}>{err("paymentMethod")}</FieldError>
           </fieldset>
           <p id="checkout-pagamento-ajuda" className="text-[0.9375rem] text-ink">
-            Depois de enviar o pedido, a loja confirma os itens e a entrega e envia a cobrança pela forma escolhida. Nada é
-            cobrado agora.
+            {demo
+              ? "Na compra de verdade, a loja confirma os itens e a entrega e envia a cobrança pela forma escolhida. Aqui é demonstração: nada é cobrado."
+              : "Depois de enviar o pedido, a loja confirma os itens e a entrega e envia a cobrança pela forma escolhida. Nada é cobrado agora."}
           </p>
           <CheckField
             id={fieldId("whatsappOptIn")}
@@ -779,7 +808,7 @@ export function CheckoutView({ enabled }: { enabled: boolean }) {
             loadingLabel="Enviando pedido…"
             aria-describedby={blockReason ? "checkout-bloqueio" : undefined}
           >
-            Enviar pedido
+            {demo ? "Enviar pedido de demonstração" : "Enviar pedido"}
           </Button>
           {blockReason ? (
             <p id="checkout-bloqueio" className="text-sm font-medium text-ink">

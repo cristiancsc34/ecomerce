@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { CartQuote } from "@/lib/cart/types";
 import { formatPrice } from "@/lib/catalog/money";
 import { ChevronDownIcon } from "@/components/ui/icons";
+import { DEMO_PRICE_LABEL } from "@/components/product/price";
 
 /** Frete escolhido: forma de entrega (valor null = a combinar), "retirada" (sem custo) ou null (ainda sem escolha). */
 export type SummaryShipping = { label: string; cents: number | null } | "retirada" | null;
@@ -43,18 +44,22 @@ function SummaryLines({ quote, shipping }: { quote: CartQuote; shipping: Summary
               <p className="font-semibold break-words text-ink">{line.name}</p>
               {line.variantName ? <p className="text-muted">{line.variantName}</p> : null}
               <p className="text-muted">
-                {line.quantity} × {formatPrice(line.unitPriceCents)}
+                {line.unitPriceCents === null ? `${line.quantity} × ${DEMO_PRICE_LABEL.toLowerCase()}` : `${line.quantity} × ${formatPrice(line.unitPriceCents)}`}
               </p>
             </div>
-            <p className="shrink-0 text-sm font-bold text-air-blue-ink">{formatPrice(line.lineTotalCents)}</p>
+            {line.lineTotalCents === null ? null : (
+              <p className="shrink-0 text-sm font-bold text-air-blue-ink">{formatPrice(line.lineTotalCents)}</p>
+            )}
           </li>
         ))}
       </ul>
       <dl className="space-y-2 border-t border-line pt-3 text-[0.9375rem]">
-        <div className="flex justify-between gap-4">
-          <dt className="text-muted">Subtotal</dt>
-          <dd className="font-semibold text-ink">{formatPrice(quote.subtotalCents)}</dd>
-        </div>
+        {quote.demoCheckout ? null : (
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted">Subtotal</dt>
+            <dd className="font-semibold text-ink">{formatPrice(quote.subtotalCents)}</dd>
+          </div>
+        )}
         <div className="flex justify-between gap-4">
           <dt className="text-muted">Frete</dt>
           <dd className="text-right text-ink">
@@ -62,10 +67,13 @@ function SummaryLines({ quote, shipping }: { quote: CartQuote; shipping: Summary
             {shipping && shipping !== "retirada" ? <span className="block text-xs text-muted">{shipping.label}</span> : null}
           </dd>
         </div>
-        <div className="flex justify-between gap-4 border-t border-line pt-2">
-          <dt className="font-semibold text-ink">{complete ? "Total" : "Total parcial"}</dt>
-          <dd className="text-lg font-bold text-air-blue-ink">{formatPrice(totalCents)}</dd>
-        </div>
+        {/* Compra de demonstração: sem preço, então sem total (nunca um valor inventado). */}
+        {quote.demoCheckout ? null : (
+          <div className="flex justify-between gap-4 border-t border-line pt-2">
+            <dt className="font-semibold text-ink">{complete ? "Total" : "Total parcial"}</dt>
+            <dd className="text-lg font-bold text-air-blue-ink">{formatPrice(totalCents)}</dd>
+          </div>
+        )}
       </dl>
     </>
   );
@@ -92,9 +100,11 @@ export function OrderSummary({
       </h2>
       <SummaryLines quote={quote} shipping={shipping} />
       <p className="text-xs text-muted">
-        {complete
-          ? "Valores conferidos pela loja agora. O frete é recalculado no servidor ao enviar o pedido."
-          : "Valores conferidos pela loja agora. O total parcial ainda não inclui o frete, que é combinado com você pelo WhatsApp."}
+        {quote.demoCheckout
+          ? "Compra de demonstração: sem preço e sem cobrança. Nenhum pedido é registrado."
+          : complete
+            ? "Valores conferidos pela loja agora. O frete é recalculado no servidor ao enviar o pedido."
+            : "Valores conferidos pela loja agora. O total parcial ainda não inclui o frete, que é combinado com você pelo WhatsApp."}
       </p>
       {children}
     </div>
@@ -111,8 +121,14 @@ export function MobileOrderSummary({ quote, shipping = null }: { quote: CartQuot
     <details className="group rounded-lg bg-white p-4 lg:hidden">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md text-[0.9375rem] font-semibold text-ink [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 flex-1">
-          Resumo do pedido · {itemsLabel(count)} · {complete ? "Total" : "Total parcial"}{" "}
-          <span className="whitespace-nowrap text-air-blue-ink">{formatPrice(totalCents)}</span>
+          Resumo do pedido · {itemsLabel(count)} ·{" "}
+          {quote.demoCheckout ? (
+            "demonstração"
+          ) : (
+            <>
+              {complete ? "Total" : "Total parcial"} <span className="whitespace-nowrap text-air-blue-ink">{formatPrice(totalCents)}</span>
+            </>
+          )}
         </span>
         <ChevronDownIcon className="h-5 w-5 shrink-0 text-muted transition-transform group-open:rotate-180" />
       </summary>

@@ -10,6 +10,7 @@ import { MAX_QUANTITY_PER_LINE, type CartItem, type CartQuote } from "@/lib/cart
 import { formatPrice } from "@/lib/catalog/money";
 import { useHydrated } from "@/lib/use-hydrated";
 import { ShippingEstimate } from "@/components/checkout/shipping-options";
+import { DEMO_PRICE_LABEL } from "@/components/product/price";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { BagIcon, MinusIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { Skeleton } from "@/components/ui/misc";
@@ -132,15 +133,28 @@ export function CartView() {
   }
 
   const { quote } = state;
-  // A cotação só devolve itens com preço e disponíveis; produtos de demonstração não viram pedido.
-  const canCheckout = SITE_CHECKOUT_ENABLED && quote.lines.length > 0 && !quote.hasDemoItems;
+  // Vitrine de demonstração (config/demonstracao.ts): sacola só com o produto de demonstração segue para a compra de
+  // demonstração (sem preço, sem cobrança, sem pedido no banco). Misturada com produto real, não finaliza.
+  const demo = quote.demoCheckout;
+  const mixedDemo = !demo && quote.lines.some((l) => l.demoCheckout);
+  // A cotação só devolve itens com preço e disponíveis; os demais produtos de demonstração não viram pedido.
+  const canCheckout = demo || (SITE_CHECKOUT_ENABLED && quote.lines.length > 0 && !quote.hasDemoItems);
 
   return (
     <div className="grid animate-surgir grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6">
       <div className="min-w-0 space-y-4">
         {undoNotice}
         {quote.issues.length ? <Issues issues={quote.issues} /> : null}
-        {quote.hasDemoItems ? (
+        {demo ? (
+          <Notice tone="demo" title="Compra de demonstração">
+            Este produto serve para mostrar como a compra pelo site funciona: não tem preço, nada é cobrado e nenhum pedido
+            é registrado.
+          </Notice>
+        ) : mixedDemo ? (
+          <Notice tone="demo" title="Produto de demonstração na sacola">
+            O produto de demonstração não pode ser comprado junto com os outros. Tire-o da sacola para finalizar.
+          </Notice>
+        ) : quote.hasDemoItems ? (
           <Notice tone="demo" title="Valores ilustrativos">
             A sacola contém produtos de demonstração. Os valores servem só para testar a loja.
           </Notice>
@@ -171,9 +185,11 @@ export function CartView() {
                       {line.name}
                     </Link>
                     {line.variantName ? <p className="text-sm text-muted">{line.variantName}</p> : null}
-                    <p className="text-sm text-muted">{formatPrice(line.unitPriceCents)} cada</p>
+                    <p className="text-sm text-muted">
+                      {line.unitPriceCents === null ? DEMO_PRICE_LABEL : `${formatPrice(line.unitPriceCents)} cada`}
+                    </p>
                   </div>
-                  <p className="font-bold text-air-blue-ink">{formatPrice(line.lineTotalCents)}</p>
+                  {line.lineTotalCents === null ? null : <p className="font-bold text-air-blue-ink">{formatPrice(line.lineTotalCents)}</p>}
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-3">
                   <QuantityStepper
@@ -203,17 +219,19 @@ export function CartView() {
           <h2 id="resumo-titulo" className="text-lg font-bold">
             Resumo
           </h2>
-          <dl className="space-y-2 text-[0.9375rem]">
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted">Subtotal</dt>
-              <dd className="font-semibold text-ink">{formatPrice(quote.subtotalCents)}</dd>
-            </div>
-          </dl>
-          <div className="space-y-2 border-t border-line pt-3">
+          {demo ? null : (
+            <dl className="space-y-2 text-[0.9375rem]">
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted">Subtotal</dt>
+                <dd className="font-semibold text-ink">{formatPrice(quote.subtotalCents)}</dd>
+              </div>
+            </dl>
+          )}
+          <div className={`space-y-2 ${demo ? "" : "border-t border-line pt-3"}`}>
             <h3 className="text-[0.9375rem] font-semibold text-ink">Calcular frete</h3>
-            <ShippingEstimate items={quote.normalizedItems} />
+            <ShippingEstimate items={quote.normalizedItems} demo={demo} />
           </div>
-          <p className="text-xs text-muted">Valores recalculados pela loja agora; o navegador não define preços.</p>
+          {demo ? null : <p className="text-xs text-muted">Valores recalculados pela loja agora; o navegador não define preços.</p>}
           {canCheckout ? (
             <>
               <ButtonLink href="/finalizar" size="lg" className="w-full">
@@ -232,13 +250,19 @@ export function CartView() {
               <Button size="lg" className="w-full" disabled aria-describedby="checkout-indisponivel">
                 Finalizar compra
               </Button>
-              <p id="checkout-indisponivel" className="text-sm text-ink">
-                A compra online ainda não está ativa. Para comprar, fale com o{" "}
-                <Link href="/atendimento" className="link">
-                  atendimento da {brand.name}
-                </Link>
-                {hasAnyContact() ? "." : " (canais em configuração)."}
-              </p>
+              {mixedDemo ? (
+                <p id="checkout-indisponivel" className="text-sm text-ink">
+                  Para finalizar, tire da sacola o produto de demonstração.
+                </p>
+              ) : (
+                <p id="checkout-indisponivel" className="text-sm text-ink">
+                  A compra online ainda não está ativa. Para comprar, fale com o{" "}
+                  <Link href="/atendimento" className="link">
+                    atendimento da {brand.name}
+                  </Link>
+                  {hasAnyContact() ? "." : " (canais em configuração)."}
+                </p>
+              )}
             </>
           )}
         </div>
@@ -252,10 +276,12 @@ export function CartView() {
             data-barra-fixa
             className="fixed inset-x-0 bottom-0 z-30 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-center gap-3 border-t border-line bg-white px-4 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_20px_rgb(19_41_64/0.08)] lg:hidden"
           >
-            <div className="shrink-0">
-              <p className="text-xs text-muted">Subtotal</p>
-              <p className="text-lg font-bold text-ink">{formatPrice(quote.subtotalCents)}</p>
-            </div>
+            {demo ? null : (
+              <div className="shrink-0">
+                <p className="text-xs text-muted">Subtotal</p>
+                <p className="text-lg font-bold text-ink">{formatPrice(quote.subtotalCents)}</p>
+              </div>
+            )}
             <ButtonLink href="/finalizar" size="lg" className="flex-1">
               Finalizar compra
             </ButtonLink>

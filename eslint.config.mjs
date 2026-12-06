@@ -16,6 +16,7 @@ const eslintConfig = defineConfig([
     ".next-e2e-*/**",
     "test-results/**",
     "playwright-report/**",
+    "playwright-report-demonstracao/**",
     "supabase/.temp/**",
     // Ambiente Python e modelos do estúdio de IA (não versionados)
     ".venv-ai/**",

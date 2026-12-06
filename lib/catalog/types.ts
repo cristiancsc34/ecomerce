@@ -145,6 +145,11 @@ export type Product = {
   status: ProductStatus;
   /** Produto de demonstração: nunca pode ser publicado. */
   isDemo: boolean;
+  /**
+   * Vitrine de demonstração ligada (config/demonstracao.ts): o produto aparece na loja e passa pela compra de
+   * demonstração, sem preço e sem gravar pedido. Só o catálogo do servidor liga isto.
+   */
+  demoCheckout?: boolean;
   priceCents: number | null;
   compareAtPriceCents: number | null;
   currency: "BRL";

@@ -11,8 +11,8 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        // /pedido: páginas pessoais com link secreto; /finalizar: dados do cliente.
-        disallow: ["/admin", "/api", "/carrinho", "/finalizar", "/pedido", "/conta", "/busca"],
+        // /pedido: páginas pessoais com link secreto; /finalizar: dados do cliente; /demonstracao: vitrine temporária.
+        disallow: ["/admin", "/api", "/carrinho", "/finalizar", "/pedido", "/conta", "/busca", "/demonstracao"],
       },
     ],
     sitemap: `${siteUrl()}/sitemap.xml`,

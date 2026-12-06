@@ -36,6 +36,9 @@ export default defineConfig({
       NEXT_TELEMETRY_DISABLED: "1",
       // Chave FALSA: só liga o widget do assistente; as respostas são simuladas nos testes.
       ANTHROPIC_API_KEY: "sk-ant-teste-falsa",
+      // Vitrine de demonstração desligada aqui: estes testes medem o produto sem preço como ele é. A compra de
+      // demonstração tem o próprio teste (playwright.demonstracao.config.ts).
+      VITRINE_DEMONSTRACAO: "0",
     },
   },
 });

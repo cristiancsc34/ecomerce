@@ -25,10 +25,13 @@ export type CartQuoteLine = {
   imageUrl: string | null;
   imageAlt: string;
   imageIsIllustrative: boolean;
-  unitPriceCents: number;
+  /** null só no produto da vitrine de demonstração (sem preço de propósito; ver `demoCheckout`). */
+  unitPriceCents: number | null;
   quantity: number;
-  lineTotalCents: number;
+  lineTotalCents: number | null;
   isDemo: boolean;
+  /** Produto da vitrine de demonstração (config/demonstracao.ts): passa pela compra de demonstração. */
+  demoCheckout: boolean;
 };
 
 export type CartQuote = {
@@ -38,6 +41,11 @@ export type CartQuote = {
   issues: string[];
   /** Algum item é de demonstração (valores ilustrativos). */
   hasDemoItems: boolean;
+  /**
+   * Todos os itens são da vitrine de demonstração: a sacola segue para a compra de demonstração (sem preço, sem
+   * cobrança e sem pedido no banco). Sacola misturada (demonstração + real) não finaliza.
+   */
+  demoCheckout: boolean;
   /** Itens normalizados que o navegador deve guardar após a cotação. */
   normalizedItems: CartItem[];
 };

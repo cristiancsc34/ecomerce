@@ -5,17 +5,20 @@ import type { Product } from "@/lib/catalog/types";
 /** Texto exibido enquanto o produto não tem preço confirmado (nunca inventar um). */
 export const NO_PRICE_LABEL = "Preço em breve";
 
+/** Produto da vitrine de demonstração (config/demonstracao.ts): sem preço de propósito. */
+export const DEMO_PRICE_LABEL = "Demonstração, sem preço";
+
 /** Preço "a partir de" para listagens. Nunca exibe desconto sem preço "de" legítimo. */
 export function ProductPrice({
   product,
   size = "md",
 }: {
-  product: Pick<Product, "priceCents" | "variants" | "compareAtPriceCents" | "isDemo">;
+  product: Pick<Product, "priceCents" | "variants" | "compareAtPriceCents" | "isDemo" | "demoCheckout">;
   size?: "md" | "lg";
 }) {
   const from = fromPriceCents(product);
   if (from === null) {
-    return <p className="text-sm font-semibold text-muted">{NO_PRICE_LABEL}</p>;
+    return <p className="text-sm font-semibold text-muted">{product.demoCheckout ? DEMO_PRICE_LABEL : NO_PRICE_LABEL}</p>;
   }
   const range = hasPriceRange(product);
   const showCompare =

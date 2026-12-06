@@ -1,4 +1,5 @@
 import "server-only";
+import { vitrineDemonstracaoLigada } from "@/config/demonstracao";
 import { catalogSource } from "@/config/site";
 import { createPublicSupabaseClient } from "@/lib/supabase/public";
 import { selectCategoriesWithFallback } from "./category-columns";
@@ -6,6 +7,7 @@ import { DEMO_CATEGORIES, DEMO_PRODUCTS } from "./demo-data";
 import { devExamplesEnabled, withDevExamples } from "./dev-examples";
 import { mapCategory, mapProduct, PUBLIC_PRODUCT_COLUMNS, type CategoryRow, type ProductRow } from "./mappers";
 import type { Category, Product } from "./types";
+import { withShowcaseCategories, withShowcaseProducts } from "./vitrine-demonstracao";
 
 /** Fonte de dados da vitrine. Retorna apenas o que pode ser exibido ao público. */
 export interface CatalogRepository {
@@ -54,6 +56,22 @@ const supabaseRepository: CatalogRepository = {
   },
 };
 
+/**
+ * Vitrine de demonstração ligada (config/demonstracao.ts): a Poltrona Azul entra no catálogo, marcada com
+ * `demoCheckout` (compra de demonstração, sem preço e sem pedido no banco). Desligada, o catálogo fica como antes.
+ */
+function withShowcase(base: CatalogRepository): CatalogRepository {
+  return {
+    async listVisibleProducts() {
+      return withShowcaseProducts(await base.listVisibleProducts());
+    },
+    async listCategories() {
+      return withShowcaseCategories(await base.listCategories(), withShowcaseProducts([]));
+    },
+  };
+}
+
 export function getCatalogRepository(): CatalogRepository {
-  return catalogSource() === "demo" ? demoRepository : supabaseRepository;
+  const base = catalogSource() === "demo" ? demoRepository : supabaseRepository;
+  return vitrineDemonstracaoLigada() ? withShowcase(base) : base;
 }

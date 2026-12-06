@@ -9,12 +9,12 @@ import { availability, fromPriceCents, hasPriceRange, sortedVariants } from "@/l
 import { SIZE_INFO, type Product, type ProductVariant } from "@/lib/catalog/types";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { BagIcon, CheckIcon, CubeIcon } from "@/components/ui/icons";
-import { NO_PRICE_LABEL } from "./price";
+import { DEMO_PRICE_LABEL, NO_PRICE_LABEL } from "./price";
 import { useVariantSelection } from "./variant-selection";
 
 type PanelProduct = Pick<
   Product,
-  "id" | "name" | "priceCents" | "compareAtPriceCents" | "stockQuantity" | "variants" | "isDemo"
+  "id" | "name" | "priceCents" | "compareAtPriceCents" | "stockQuantity" | "variants" | "isDemo" | "demoCheckout"
 >;
 
 type PanelProps = { product: PanelProduct; has3d?: boolean };
@@ -97,7 +97,9 @@ export function PurchasePanel({
   // Sem preço: o produto (sem variações) ou a variação escolhida.
   const noPrice = needsVariant ? variant !== null && variant.priceCents === null : product.priceCents === null;
   const mustChooseSize = needsVariant && !variant;
-  const canAdd = !noPrice && !outOfStock && !mustChooseSize;
+  // Vitrine de demonstração (config/demonstracao.ts): sem preço, mas vai para a sacola e passa pela compra de demonstração.
+  const demo = Boolean(product.demoCheckout);
+  const canAdd = (demo || !noPrice) && !outOfStock && !mustChooseSize;
 
   function add(): boolean {
     if (!canAdd) return false;
@@ -118,9 +120,9 @@ export function PurchasePanel({
     el?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
   }
 
-  const blockedLabel = noPrice ? NO_PRICE_LABEL : outOfStock ? "Indisponível no momento" : null;
+  const blockedLabel = noPrice && !demo ? NO_PRICE_LABEL : outOfStock ? "Indisponível no momento" : null;
   // Sem preço: a saída útil é tirar dúvidas com o assistente (só se ele estiver ligado).
-  const askAssistant = noPrice && assistant;
+  const askAssistant = noPrice && !demo && assistant;
 
   const priceText =
     price !== null
@@ -174,7 +176,7 @@ export function PurchasePanel({
     <div className="space-y-4">
       <div className="rounded-lg bg-cloud px-4 py-3">
         <p className="text-3xl font-bold text-air-blue-ink" aria-live="polite" data-testid="preco-atual">
-          {priceText ?? <span className="text-xl font-semibold text-ink">{NO_PRICE_LABEL}</span>}
+          {priceText ?? <span className="text-xl font-semibold text-ink">{demo ? DEMO_PRICE_LABEL : NO_PRICE_LABEL}</span>}
           {showCompare ? (
             <span className="ml-2 text-base font-medium text-muted line-through">
               <span className="sr-only">Preço anterior: </span>
@@ -182,7 +184,13 @@ export function PurchasePanel({
             </span>
           ) : null}
         </p>
-        {priceText === null ? <p className="mt-1 text-sm text-muted">Este produto ainda não está à venda pelo site.</p> : null}
+        {priceText === null ? (
+          <p className="mt-1 text-sm text-muted">
+            {demo
+              ? "Produto de demonstração: teste a compra do começo ao fim. Nada é cobrado e nenhum pedido é registrado."
+              : "Este produto ainda não está à venda pelo site."}
+          </p>
+        ) : null}
         {status === "in_stock" ? <p className="mt-1 text-sm font-medium text-success">Disponível</p> : null}
         {outOfStock ? <p className="mt-1 text-sm font-medium text-danger">Indisponível no momento</p> : null}
       </div>
