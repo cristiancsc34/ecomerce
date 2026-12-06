@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { formatPrice } from "@/lib/catalog/money";
+import { DEMO_SHIPPING_OPTIONS } from "@/lib/demonstracao/frete";
 import { shippingOptionsPublicAction } from "@/lib/orders/checkout-actions";
 import { shippingEta, shippingPriceLabel, type ShippingOption } from "@/lib/shipping/types";
 import type { CheckoutInput } from "@/lib/validation/checkout";
@@ -36,15 +37,16 @@ type State =
 /**
  * Formas de entrega (sem a retirada) que atendem o CEP, como o dono cadastrou no painel, e, se a integração estiver
  * ligada, as cotações das transportadoras para os itens da sacola (por isso os itens entram no cálculo).
+ * `demo`: compra de demonstração (vitrine temporária): formas de exemplo, sem valor nem prazo, sem consultar a loja.
  */
-export function useShippingOptions(cep: string, items: QuoteItems = [], version = 0): State {
+export function useShippingOptions(cep: string, items: QuoteItems = [], version = 0, demo = false): State {
   const digits = cep.replace(/\D/g, "");
   const itemsKey = JSON.stringify(items.map(({ productId, variantId, quantity }) => ({ productId, variantId, quantity })));
   const requestKey = `${digits}|${itemsKey}|${version}`;
   const [state, setState] = useState<{ key: string; value: State }>({ key: "", value: { status: "idle" } });
 
   useEffect(() => {
-    if (digits.length !== 8) return;
+    if (digits.length !== 8 || demo) return;
     let active = true;
     const key = `${digits}|${itemsKey}|${version}`;
     const timer = setTimeout(async () => {
@@ -64,9 +66,10 @@ export function useShippingOptions(cep: string, items: QuoteItems = [], version 
       active = false;
       clearTimeout(timer);
     };
-  }, [digits, itemsKey, version]);
+  }, [digits, itemsKey, version, demo]);
 
   if (digits.length !== 8) return { status: "idle" };
+  if (demo) return { status: "done", options: DEMO_SHIPPING_OPTIONS };
   return state.key === requestKey ? state.value : { status: "loading" };
 }
 
@@ -151,11 +154,11 @@ export function ShippingChoice({
 }
 
 /** Calculadora de frete da sacola: só informa (a escolha é feita ao finalizar). */
-export function ShippingEstimate({ items = [] }: { items?: QuoteItems }) {
+export function ShippingEstimate({ items = [], demo = false }: { items?: QuoteItems; demo?: boolean }) {
   // Só aparece depois de a sacola carregar no navegador: dá para ler o CEP guardado já no primeiro render.
   const [cep, setCep] = useState(() => formatCepInput(rememberedCep()));
   const [submitted, setSubmitted] = useState(() => (rememberedCep().length === 8 ? rememberedCep() : ""));
-  const state = useShippingOptions(submitted, items);
+  const state = useShippingOptions(submitted, items, 0, demo);
 
   return (
     <div className="space-y-2">

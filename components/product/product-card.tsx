@@ -34,6 +34,9 @@ export function ProductCard({
             <CubeIcon className="h-3.5 w-3.5" aria-hidden="true" /> 3D
           </span>
         ) : null}
+        {product.demoCheckout ? (
+          <span className="absolute right-2 top-2 rounded bg-warm-coral px-1.5 py-0.5 text-xs font-bold text-ink">Demonstração</span>
+        ) : null}
       </div>
       <div className="flex flex-1 flex-col gap-2 p-2.5 sm:p-3">
         <Heading className="line-clamp-2 min-h-10 text-sm font-normal leading-5 text-ink">

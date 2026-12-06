@@ -45,7 +45,9 @@ export function quoteCart(items: CartItem[], products: Product[]): CartQuote {
     }
 
     const unitPriceCents = variant ? variant.priceCents : product.priceCents;
-    if (unitPriceCents === null) {
+    // Vitrine de demonstração: fica na sacola sem preço (nunca um valor inventado).
+    const demoCheckout = Boolean(product.isDemo && product.demoCheckout);
+    if (unitPriceCents === null && !demoCheckout) {
       issues.add(`“${product.name}” está sem preço no momento e foi removido da sacola.`);
       continue;
     }
@@ -75,16 +77,18 @@ export function quoteCart(items: CartItem[], products: Product[]): CartQuote {
       imageIsIllustrative: image?.isIllustrative ?? false,
       unitPriceCents,
       quantity,
-      lineTotalCents: unitPriceCents * quantity,
+      lineTotalCents: unitPriceCents === null ? null : unitPriceCents * quantity,
       isDemo: product.isDemo,
+      demoCheckout,
     });
   }
 
   return {
     lines,
-    subtotalCents: lines.reduce((sum, l) => sum + l.lineTotalCents, 0),
+    subtotalCents: lines.reduce((sum, l) => sum + (l.lineTotalCents ?? 0), 0),
     issues: [...issues],
     hasDemoItems: lines.some((l) => l.isDemo),
+    demoCheckout: lines.length > 0 && lines.every((l) => l.demoCheckout),
     normalizedItems: lines.map((l) => ({ productId: l.productId, variantId: l.variantId, quantity: l.quantity })),
   };
 }

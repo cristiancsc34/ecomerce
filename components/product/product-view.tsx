@@ -50,6 +50,7 @@ export function ProductView({ product, preview = false }: { product: Product; pr
     stockQuantity: product.stockQuantity,
     variants: product.variants,
     isDemo: product.isDemo,
+    demoCheckout: product.demoCheckout,
   };
   const showSpecs = hasConfirmedSpecs(product) || product.variants.some((v) => v.size || v.widthCm);
 

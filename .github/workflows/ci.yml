@@ -49,12 +49,15 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      # Compra de demonstração (vitrine temporária, docs/DEMONSTRACAO.md): sai junto quando a vitrine for apagada.
+      - run: npm run test:e2e:demonstracao
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-vitrine
           path: |
             playwright-report
+            playwright-report-demonstracao
             test-results
           retention-days: 7
 
