@@ -1,3 +1,4 @@
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { describe, expect, it, vi } from "vitest";
 import { checkAnswer, normalizeNumber, SAFE_FALLBACK_ANSWER } from "@/lib/assistant/guard";
 import { buildKnowledge } from "@/lib/assistant/knowledge";
@@ -226,6 +227,57 @@ describe("assistente: chamada ao Claude Haiku", () => {
     // Nunca mais de 3 sugestões.
     const four = ["a", "b", "c", "d"];
     expect(replySchema(four).safeParse({ resposta: "ok", produtos: four.map((f) => pick(f)), proximo_passo: "nenhum" }).success).toBe(false);
+  });
+});
+
+/** Todo nó do formato precisa de `type` (ou anyOf/allOf/$ref): sem isso o SDK da Anthropic recusa antes de chamar a API. */
+function nodesWithoutType(node: unknown, path = "$"): string[] {
+  if (!node || typeof node !== "object") return [];
+  const n = node as Record<string, unknown>;
+  const own = "type" in n || "anyOf" in n || "allOf" in n || "$ref" in n ? [] : [path];
+  const props = Object.entries((n.properties as Record<string, unknown>) ?? {}).flatMap(([k, v]) => nodesWithoutType(v, `${path}.${k}`));
+  const items = n.items ? nodesWithoutType(n.items, `${path}[]`) : [];
+  const variants = [...((n.anyOf as unknown[]) ?? []), ...((n.allOf as unknown[]) ?? [])].flatMap((v, i) => nodesWithoutType(v, `${path}|${i}`));
+  return [...own, ...props, ...items, ...variants];
+}
+
+describe("assistente: loja sem produtos publicados (#59)", () => {
+  const askEmpty = (client: AssistantClient, text = "Oi, vocês têm sofá?") =>
+    askAssistant({ client, catalog: [], history: [{ role: "user", content: text }] });
+
+  it("o formato da resposta tem tipo em todos os campos, com e sem produtos", () => {
+    for (const slugs of [[], ["poltrona-azul", "cadeira-cinza-trama"]]) {
+      const format = zodOutputFormat(replySchema(slugs));
+      expect(nodesWithoutType(format.schema)).toEqual([]);
+    }
+  });
+
+  it("catálogo vazio: chama a IA, sem ferramenta, e responde sem sugerir produto", async () => {
+    const { client, create } = fakeClient({
+      resposta: "Ainda estamos preparando o catálogo. Posso te levar ao atendimento?",
+      produtos: [],
+      proximo_passo: "falar_atendimento",
+    });
+    const reply = await askEmpty(client);
+    expect(create).toHaveBeenCalledTimes(1);
+    const req = (create.mock.calls[0] as unknown[])[0] as { tools?: unknown; system: { text: string }[] };
+    expect(req.tools).toBeUndefined();
+    expect(req.system[1].text).toContain("Nenhum produto publicado no momento.");
+    expect(reply).toMatchObject({
+      answer: "Ainda estamos preparando o catálogo. Posso te levar ao atendimento?",
+      products: [],
+      nextStep: "falar_atendimento",
+      guarded: false,
+    });
+  });
+
+  it("catálogo vazio: produto sugerido mesmo assim vira a resposta de segurança, sem erro", async () => {
+    const { client } = fakeClient({ resposta: "Temos o Sofá Inventado.", produtos: [pick("sofa-inventado")], proximo_passo: "ver_produto" });
+    const reply = await askEmpty(client);
+    expect(reply.guarded).toBe(true);
+    expect(reply.reasons).toEqual(["resposta fora do formato"]);
+    expect(reply.products).toEqual([]);
+    expect(reply.nextStep).toBe("falar_atendimento");
   });
 });
 
