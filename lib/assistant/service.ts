@@ -27,9 +27,13 @@ export const MAX_SUGGESTIONS = 3;
 /** Rodadas de ferramenta por resposta (ex.: conferir a poltrona e depois a cadeira). */
 const MAX_TOOL_ROUNDS = 3;
 
-/** Formato da resposta: "produtos" só aceita slugs que existem no catálogo, cada um com o motivo. */
+/**
+ * Formato da resposta: "produtos" só aceita slugs que existem no catálogo, cada um com o motivo.
+ * Catálogo vazio: a lista precisa vir vazia (máximo 0). O campo continua com tipo (`string`), porque
+ * o SDK da Anthropic recusa formato sem `type` — um `z.never()` aqui derrubava toda conversa (#59).
+ */
 export function replySchema(slugs: string[]) {
-  const produto = slugs.length ? z.enum(slugs as [string, ...string[]]) : z.never();
+  const produto = slugs.length ? z.enum(slugs as [string, ...string[]]) : z.string();
   return z.object({
     resposta: z.string(),
     produtos: z.array(z.object({ produto, motivo: z.string() })).max(slugs.length ? MAX_SUGGESTIONS : 0),
