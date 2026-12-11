@@ -3,8 +3,8 @@ import { categoryNavItems, isActiveNavItem } from "@/lib/catalog/category-nav";
 import { gridCols } from "@/components/product/product-card";
 
 describe("grade de produtos (gridCols)", () => {
-  it("1 produto: uma coluna estreita", () => {
-    expect(gridCols(1)).toBe("grid-cols-1 max-w-sm");
+  it("1 produto: mesma grade de 2 por linha (ocupa metade, sem ficar torto)", () => {
+    expect(gridCols(1)).toBe("grid-cols-2 max-w-3xl");
   });
   it("2 produtos: duas colunas contidas", () => {
     expect(gridCols(2)).toBe("grid-cols-2 max-w-3xl");
