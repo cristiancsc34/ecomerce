@@ -61,13 +61,11 @@ export function ProductCard({
 }
 
 /**
- * Colunas da grade conforme a quantidade de produtos: com poucos itens os cards
- * não ficam gigantes nem deixam buracos (1 → coluna estreita, 2 → duas colunas
- * contidas, 3 → até três colunas, 4 ou mais → grade completa).
+ * Grade de produtos: no celular sempre 2 por linha (inclusive com 1 produto só, que ocupa metade, sem ficar torto
+ * nem esticado). No computador, com poucos produtos a grade fica contida; com 4 ou mais, até 4 por linha.
  */
 export function gridCols(n: number): string {
-  if (n <= 1) return "grid-cols-1 max-w-sm";
-  if (n === 2) return "grid-cols-2 max-w-3xl";
+  if (n <= 2) return "grid-cols-2 max-w-3xl";
   if (n === 3) return "grid-cols-2 sm:grid-cols-3";
   return "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4";
 }

@@ -4,8 +4,9 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { imageMedia, model3d } from "@/lib/catalog/product-helpers";
-import { getVisibleProducts } from "@/lib/catalog/queries";
+import { getCategoriesWithProducts, getVisibleProducts } from "@/lib/catalog/queries";
 import type { Product } from "@/lib/catalog/types";
+import { CategoryBanners, categoryHighlights, CategoryStories } from "@/components/catalog/category-highlights";
 import { ProductSection, ProductSectionSkeleton } from "@/components/catalog/product-section";
 import { buttonClasses } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
@@ -21,8 +22,8 @@ export const metadata: Metadata = {
 };
 
 /**
- * Página de venda: banner de destaque, vantagens reais da loja, vitrine e
- * chamada para o 3D. Nada de desconto, avaliação ou "mais vendido" inventado.
+ * Página de venda: banner de destaque, destaques das categorias (como no Instagram), vitrine com 2 produtos por linha
+ * no celular e banners das coleções. Tudo sai do catálogo publicado: categoria sem produto não aparece. Nada de desconto, avaliação ou "mais vendido" inventado.
  */
 export default function HomePage() {
   return (
@@ -43,12 +44,14 @@ export default function HomePage() {
 async function HomeContent() {
   // Montada a cada visita (os dados vêm do cache): publicar/despublicar aparece na hora.
   await connection();
-  const products = await getVisibleProducts();
+  const [products, categories] = await Promise.all([getVisibleProducts(), getCategoriesWithProducts()]);
+  const highlights = categoryHighlights(categories, products);
   const featured = products.find((p) => model3d(p)) ?? products[0] ?? null;
 
   return (
     <>
       <Hero product={featured} />
+      <CategoryStories items={highlights} />
       <div id="produtos" className="scroll-mt-20">
         <ProductSection
           id="produtos-titulo"
@@ -61,6 +64,7 @@ async function HomeContent() {
           }}
         />
       </div>
+      <CategoryBanners items={highlights} />
     </>
   );
 }
