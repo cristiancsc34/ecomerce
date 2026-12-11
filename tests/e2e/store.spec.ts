@@ -3,11 +3,11 @@ import { devices, expect, test, type Page } from "@playwright/test";
 const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1280) < 1024;
 
 test.describe("vitrine em modo demonstração", () => {
-  test("home: página de venda com banner, vitrine e chamada para o 3D", async ({ page }) => {
+  test("home: página de venda com banner e vitrine (sem o cartão de 3D)", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1, name: "Conforto e estilo para a sua casa" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Escolha o seu" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Gire a Poltrona Azul Estrutura Clara em 3D" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Gire a .* em 3D/ })).toHaveCount(0);
     await expect(page.locator("article h3")).toHaveText(["Poltrona Azul Estrutura Clara", "Cadeira Cinza Trama"]);
     await expect(page.getByRole("status").filter({ hasText: "produtos" })).toHaveText("2 produtos");
     // Só a poltrona já tem 3D.

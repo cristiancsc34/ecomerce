@@ -8,7 +8,6 @@ import { getVisibleProducts } from "@/lib/catalog/queries";
 import type { Product } from "@/lib/catalog/types";
 import { ProductSection, ProductSectionSkeleton } from "@/components/catalog/product-section";
 import { buttonClasses } from "@/components/ui/button";
-import { CubeIcon } from "@/components/ui/icons";
 import { Skeleton } from "@/components/ui/misc";
 import { JsonLd } from "@/components/seo/json-ld";
 import { brand } from "@/config/brand";
@@ -46,7 +45,6 @@ async function HomeContent() {
   await connection();
   const products = await getVisibleProducts();
   const featured = products.find((p) => model3d(p)) ?? products[0] ?? null;
-  const with3d = products.filter((p) => model3d(p));
 
   return (
     <>
@@ -63,7 +61,6 @@ async function HomeContent() {
           }}
         />
       </div>
-      {with3d[0] ? <Showcase3D product={with3d[0]} /> : null}
     </>
   );
 }
@@ -119,40 +116,6 @@ function Hero({ product }: { product: Product | null }) {
           </Link>
         </div>
       ) : null}
-    </section>
-  );
-}
-
-function Showcase3D({ product }: { product: Product }) {
-  const image = heroImage(product);
-  return (
-    <section aria-labelledby="vitrine-3d-titulo" className="overflow-hidden rounded-xl bg-deep-fjord text-white">
-      <div className="grid grid-cols-[minmax(0,1fr)_38%] items-center sm:grid-cols-[minmax(0,1fr)_32%]">
-        <div className="py-5 pl-4 pr-2 sm:py-8 sm:pl-10">
-          <p className="inline-flex items-center gap-1.5 rounded bg-white/15 px-2 py-0.5 text-xs font-bold uppercase tracking-wider">
-            <CubeIcon className="h-4 w-4" /> Em 3D
-          </p>
-          <h2 id="vitrine-3d-titulo" className="mt-2 text-lg font-bold leading-tight text-white sm:text-3xl">
-            Gire a {product.name} em 3D
-          </h2>
-          <p className="mt-1.5 text-sm text-white/80 sm:text-base">
-            Veja de todos os lados, como se estivesse na loja.
-          </p>
-          <Link
-            href={`/produtos/${product.slug}#visualizador-3d`}
-            className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-deep-fjord hover:bg-pale-blue sm:text-base"
-          >
-            <CubeIcon className="h-5 w-5" /> Girar em 3D
-          </Link>
-        </div>
-        <div className="p-3 sm:p-6">
-          <div className="relative aspect-square overflow-hidden rounded-lg">
-            {image ? (
-              <Image src={image.url} alt="" fill sizes="(min-width: 1024px) 400px, 38vw" className="object-cover" />
-            ) : null}
-          </div>
-        </div>
-      </div>
     </section>
   );
 }
